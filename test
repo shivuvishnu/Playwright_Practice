@@ -1,0 +1,87 @@
+   {seatingPlan && <>
+                                <h3>Seating Plan</h3>
+                                <div className="seatGraph">
+                                    <div className="mainArea" style={{
+                                        width: `${(mainArea.ScreenWidth) * 10}px`,
+                                        // height: `${((100 - mainArea.BoundaryTop) * 10)}px`,
+                                        left: `${mainArea.BoundaryLeft * 10}px`,
+                                        bottom: `0px`,
+                                        backgroundColor: `white`,
+                                    }}>
+                                        {seatingPlan && seatingPlan.map((area, ind) =>
+                                            <div className={`area -` + area.Description} style={{
+                                                // backgroundColor: `${getRandomColor()}`,
+                                                width: `${area.Width * 10}px`,
+                                                height: `${area.Height * 10}px`,
+                                                left: `${(area.Left - mainArea.BoundaryLeft) * 10}px`,
+                                                top: `${(area.Top - (mainArea.BoundaryTop)) * 10}px`,
+                                            }}>
+                                                <>
+                                                    <div className="areaInner">
+                                                        <div className="seatrow1">
+                                                            {area.Rows && area.Rows.map((row, k) =>
+                                                                <div className="startSeats" key={k}>
+                                                                    {row.Seats && row.Seats.map((seat, l) =>
+                                                                        <span key={l} onClick={() => { seatPrice(area.AreaCategoryCode, area.Rows[0].Seats[0]); }} >
+                                                                            {
+                                                                                seat.isSeat ? <>
+                                                                                    <span className={
+                                                                                        seat.seat.Status == '3' ?
+                                                                                            'seat'
+                                                                                            : seat.seat.Status == '1' ?
+                                                                                                'seat red'
+                                                                                                : 'seat grey'} >
+                                                                                        <span className="seatNumber">
+                                                                                            {seat.seat.Status == '3' ? <>&nbsp;</> : ""}
+                                                                                        </span>
+                                                                                    </span>
+                                                                                </> : <><span className="seat"></span></>
+                                                                            }
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                {/* {seatingPlan && seatingPlan.map((area, i) =>
+                                    <div key={i}>
+                                        <>
+                                            <div className="row" style={{ border: 'solid 1px black' }}>
+                                                <div className="col-sm-1">{area.Description}</div>
+                                                <div className="col-sm-11">
+                                                    {area.Rows && area.Rows.map((row, k) =>
+                                                        <div className="seatRow" key={k}>
+                                                            <div>
+                                                                <span className="rowName">{row.PhysicalName ? row.PhysicalName : <span>&nbsp;</span>}</span>
+                                                                <div className="startSeats">
+                                                                    {row.Seats && row.Seats.map((seat, l) =>
+                                                                        <span key={l} >
+                                                                            {
+                                                                                seat.isSeat ? <>
+                                                                                    <span className={
+                                                                                        seat.seat.Status == '3' ?
+                                                                                            'seat'
+                                                                                            : seat.seat.Status == '1' ?
+                                                                                                'seat red'
+                                                                                                : 'seat grey'}>
+                                                                                        {seat.seat.Status == '3' ? <>&nbsp;</> : seat.seat.Id}
+                                                                                    </span>
+                                                                                </> : <><span className="seat">&nbsp;</span></>
+                                                                            }
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </>
+                                    </div>
+                                )} */}
+                            </>}

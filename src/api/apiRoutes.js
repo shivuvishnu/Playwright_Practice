@@ -1,0 +1,34 @@
+export default {
+    baseUrl: 'http://localhost:3200/api',
+    adminLogin: '/adminLogin',
+    payu: 'https://test.payu.in/_payment',
+    
+    
+    // Films
+    listFIlms: '/listFIlms',
+    filmDetails: (id) => `/filmdetails/${id}`,
+    uploadposter: (filmID) => `/uploadPoster/${filmID}`,
+    updatefilmDetails: '/updatefilmDetails',
+    listFilmsEndUser: '/listFilmsEndUser',
+    getFilmSessions: '/getFilmSession',
+
+    // Bookings
+    bookinginit: '/bookinginit',
+    addSeats: '/addSeatsGetBestView',
+    bookSeats: '/bookSeats',
+    getSeatlayout: '/getSeatlayout',
+    getPriceForArea: '/getPriceForArea',
+    procedeAddSeats: '/procedeAddSeats',
+
+    // Users    
+    listUsers: '/listUsers',
+    createUser: '/createUser',
+    userDetails: (userId) => `/userDetails/${userId}`,
+    deleteUser: (userId) => `/deleteUser/${userId}`,
+    uploadProfile: (userId) => `/uploadProfile/${userId}`,
+    updateUser: '/updateUser',
+
+    // payment: '/payment'
+    JIoPaymentInit: '/JIoPaymentInit',
+    jioPay: 'https://pp-checkout.jiopay.com:8443'
+}

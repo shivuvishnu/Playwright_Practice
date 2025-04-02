@@ -1,0 +1,133 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap');
+*,
+html,
+body {
+    box-sizing: border-box;
+}
+body{
+    padding: 0;
+    margin: 0;
+    font-size: 1em;
+    font-weight: normal;
+    font-family: 'Poppins', sans-serif;
+}
+section{
+    width: 100%;
+    float: left;
+    clear: both;
+}
+h1,h2,h3,h4,h5,h6,p {
+    margin: 3px 5px;
+}
+.qr-section {
+    min-height: 100vh;
+    padding: 0 1.5rem;
+    background: rgb(247,3,91);
+    background: linear-gradient(0deg, rgba(247,3,91,1) 0%, rgba(71,5,130,1) 100%);
+}
+.qr-container{
+    position: relative;
+    max-width: 1170px;
+    margin: 3rem auto;
+    text-transform: uppercase;
+}
+.qr-inner {
+    width: 100%;
+    height: auto;
+    background-color: #ffffff;
+}
+.qr-page-title {
+    padding: 30px 20px;
+    text-align: center;
+}
+.qr-page-title h3{
+    font-size: 30px;
+    font-weight: 700;
+    color: #460581;
+}
+.qr-page-title p{
+    color: #ab7946;
+    font-size: 18px;
+    font-weight: 600;
+    text-transform: none;
+}
+.qr-page-title h2 span{
+    display: block;
+    color: #ab7946;
+    font-size: 32px;
+    font-weight: 700;
+    font-family: 'Playfair Display', serif;
+}
+.qr-content {
+    background-color: #cfcfcf;
+    border-bottom: 1px dashed #ebebeb;
+}
+.qr-content-item {
+    display: flex;
+    flex-wrap: nowrap;
+    flex-direction: row;
+    padding: 0.5em 1em;
+    position: relative;
+}
+.qr-content-item::before{
+    content: '';
+    position: absolute;
+    width: calc(100% - 40px);
+    height: 1px;
+    background-color: #ebebeb;
+    bottom: 0;
+    left: 20px;
+}
+.qr-content-item:last-child:before{
+    display: none;
+}
+.qr-content-item h5,
+.qr-scanner h5{
+    font-size: 22px;
+    font-weight: 700;
+    color: black;
+}
+.qr-content-item p{
+    font-size: 16px;
+    color: #555555;
+    font-weight: 500;
+}
+.qr-content-item .item-right{
+    padding-left: 2em;
+}
+.qr-scanner {
+    padding: 30px 20px;
+    position: relative;
+}
+.qr-scanner::before,
+.qr-scanner::after{
+    content: '';
+    position: absolute;
+    top: -10px;
+    height: 20px;
+    width: 40px;
+    border-radius: 150px 150px 0 0;
+    background-color: #c90465;
+    z-index: 1;
+}
+.qr-scanner::before {
+    left: -10px;
+    transform: rotate(90deg);
+}
+.qr-scanner::after {
+    right: -10px;
+    transform: rotate(-90deg);
+}
+.qr-scanner .qr-screen{
+    width: 150px;
+    height: 150px;
+    background-color: burlywood;
+}
+.qr-scanner .scanner-inner{
+    width: 150px;
+    margin: 0 auto;
+}
+.qr-scanner h5{
+    margin-top: 10px;
+    text-align: center;
+}

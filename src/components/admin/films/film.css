@@ -1,0 +1,15 @@
+.Film-details {
+    display: flex;
+}
+
+.Film-details .FilmPicture img{
+    width: 350px;
+    height: 450px;
+}
+.Film-details .Filminputs {
+    width: 100%;
+}
+.Film-details .formelement {
+    margin: 0px 25px;
+}
+

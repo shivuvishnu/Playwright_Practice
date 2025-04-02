@@ -1,0 +1,1554 @@
+import { successAction, failAction, AuthFail } from '../utils/response';
+import Message from '../utils/messages';
+import vistaService from '../vistaService';
+import UserSessions from '../db/models/Bookings/userSessions';
+import FilmSessionTickets from '../db/models/FilmSessionTickets';
+import FilmSessions from '../db/models/FIlmSessions';
+import FilmSessionsTickets from '../db/models/FilmSessionTickets';
+import Films from '../db/models/Films';
+import DASBookedUsers from '../db/models/Bookings/DASBookedUsers';
+import { generateQRCode, puperHTML, sendBookingEmail, WhatssappTextBack } from './helpers';
+import * as constants from '../utils/constants';
+import smsService from '../smsService';
+import whatsAppService from '../whatsappService';
+import JIOMoneyService from '../JIOMoneyService';
+import SSOService from '../SSOService';
+import routes from '../vistaService/routes';
+import { date } from 'joi';
+import decryptService from '../decryptService';
+import { VerifyJioMoneyApis } from './jioMoneyPayment';
+import JioMoneyCallBack from '../db/models/Bookings/JioMOneyCallBack';
+const converter = require('json-2-csv')
+const TimeFormat = (date) => {
+    const d = new Date(date);
+    const t = d.toLocaleTimeString().split(" ")[0].split(":");
+    t.pop();
+    return `${t.join(":")} ${d.toLocaleTimeString().split(" ")[1]}`
+}
+
+export const getJioUser = async (req, res, next) => {
+    try {
+        const data = await SSOService.SSO.getJioUser(req.body.SSOToken);
+        if (data) {
+            res.status(200).json(successAction(data.data, Message.success));
+        } else {
+            res.status(400).json(failAction(error.message));
+
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message, error.response.data));
+    }
+};
+
+const getticketscreen = (d) => {
+    try {
+        let a = JSON.parse(d);
+        delete a.procedeSeatResp;
+        return a;
+    } catch {
+        return null
+    }
+}
+const commitresp = (d) => {
+    try {
+        let a = JSON.parse(d);
+        return a;
+    } catch {
+        return null
+    }
+}
+const fs = require('fs');
+export const findBookedUsers = async (req, res, next) => {
+    const { limit, skip } = req.params;
+    const { print, from, to } = req.query;
+    let prms = (User) => {
+        return new Promise(async (resolve, reject) => {
+            let d = JSON.parse(JSON.stringify(User));
+            d['checkoutresponse'] = commitresp(User['checkoutresponse']);
+            d['ticketScreen'] = getticketscreen(User['ticketScreen']);
+
+            if (d['ticketScreen'] != null && d['ticketScreen'].commitBody) {
+                d['paymentparms'] = commitresp(User['paymentparms']);
+                if (d['paymentparms'] != null) {
+                    let paymentparms = d['paymentparms'];
+
+                    const q = await VerifyJioMoneyApis(d.UserSessionId, paymentparms.transactionid);
+                    try {
+                        d['PaymentStatus'] = q.transactionList[0].transaction.status
+                    } catch (magicalError) {
+                        d['PaymentStatus'] = "Unable to get Status from JIO Money API"
+                    }
+                } else {
+                    d['PaymentStatus'] = "Payment Not initiated"
+                }
+                let outData = {
+                    _id: d._id,
+                    UserSessionId: d.UserSessionId,
+                    showTimeDate: d.showTimeDate,
+                    bookingDate: new Date(d.bookingDate).toString(),
+                    screenName: d.screenName,
+                    PaymentStartTime: d.paymentStartTime,
+                    PaymentEndTime: d.paymentEndTIme,
+                    TID: `${d?.PaytransactionID}`,
+                    Filmid: d.Filmid,
+                    CustomerName: d['ticketScreen'].commitBody.CustomerName,
+                    CustomerPhone: d['ticketScreen'].commitBody.CustomerPhone,
+                    CustomerEmail: d['ticketScreen'].commitBody.CustomerEmail,
+                    PaymentStatusOld: d['PaymentStatus'],
+                    amount: d['ticketScreen'].commitBody.PaymentValueCents / 100,
+                    BookingStatus: d['checkoutresponse'] ? 'Confirmed' : 'Failed',
+                    // JioMoneyTransactionid: d.paymentparms?.transactionid,
+                    RefundRequired: (d['PaymentStatus'] == "SUCCESS" && d['checkoutresponse'] == null) ? 'REFUND REQUIRED' : '-',
+                    ErrorLog: commitresp(d['ErrorLog']),
+                    ...(d['PaymentStatus'] == "SUCCESS" && d['checkoutresponse'] == null) && {
+                        MoreDetails: {
+                            checkoutresponse: d['checkoutresponse'],
+                            ticketScreen: d['ticketScreen'],
+                            procedeResp: JSON.parse(d['procedeResp']),
+                            paymentParms: d.paymentparms
+                        }
+                    }
+                }
+                resolve(outData);
+            } else {
+                resolve(null);
+            }
+        })
+    }
+    DASBookedUsers.find({ bookingDate: { $gte: from, $lt: to } }).limit(+limit).skip(+skip * limit).sort({ bookingDate: -1 }).then(res1 => {
+        let DataArray = [];
+        for (let index = 0; index < res1.length; index++) {
+            DataArray.push(prms(res1[index]))
+        }
+        Promise.all(DataArray).then((result) => {
+            if (`${print}`.toLowerCase() == 'y') {
+                const todos = result.filter((s) => s != null).map((val, index) => ({
+                    ["Sl No"]: index + 1,
+                    ["Screen Name"]: val.screenName,
+                    ["Payment Start Time"]: val.PaymentStartTime,
+                    ["Payment End Time"]: val.paymentEndTIme,
+                    ["Booking Date"]: val.bookingDate,
+                    ["CustomerName"]: val.CustomerName,
+                    ["CustomerPhone"]: val.CustomerPhone,
+                    ["CustomerEmail"]: val.CustomerEmail,
+                    ["Amount"]: val.amount,
+                    ["Booking Status"]: val.BookingStatus,
+                    ["T-ID"]: val.TID,
+                    ["Payment Status"]: val.PaymentStatusOld,
+                    ["RefundRequired"]: val.RefundRequired,
+                }))
+                converter.json2csv(todos, (err, csv) => {
+                    if (err) {
+                        throw err
+                    }
+                    fs.writeFileSync('./assets/files/reports.csv', csv);
+                    setTimeout(() => {
+                        const file = `./assets/files/reports.csv`;
+                        res.download(file);
+                    }, 2000);
+                })
+            } else {
+                res.status(200).json(successAction(result.filter((x) => x != null), Message.success, {
+                    Total: result.filter((x) => x != null).length,
+                    Failed: result.filter((x) => x != null).filter((x) => x.BookingStatus == "Failed").length,
+                    Success: result.filter((x) => x != null).filter((x) => x.BookingStatus == "Confirmed").length,
+                    Refund: result.filter((x) => x != null).filter((x) => x.BookingStatus == "Failed" && x.PaymentStatusOld == "SUCCESS").length,
+                }));
+            }
+        }).catch((err) => {
+            res.status(200).json(successAction({
+                data: "unable to find the records"
+            }, Message.success));
+        })
+    }).catch(Err => {
+        res.status(200).json(successAction({
+            data: "unable to find the records"
+        }, Message.success));
+    })
+}
+
+export const getJioMoneyCallBacks = async (req, res, next) => {
+    const { limit, skip } = req.params;
+    const { print, from, to } = req.query;
+    let prms = (User) => {
+        return new Promise(async (resolve, reject) => {
+            let d = JSON.parse(JSON.stringify(User));
+            let outData = {
+                _id: d._id,
+                response: JSON.parse(d.response),
+                receivedAt: d.receivedAt,
+                UserSessionId: d.UserSessionId,
+                TID: JSON.parse(d.response)?.transaction?.originalId,
+            }
+            resolve(outData);
+        })
+    }
+    JioMoneyCallBack.find({ receivedAt: { $gte: from, $lt: to } }).limit(+limit).skip(+skip * limit).sort({ receivedAt: -1 }).then(res1 => {
+        let DataArray = [];
+        for (let index = 0; index < res1.length; index++) {
+            DataArray.push(prms(res1[index]))
+        }
+        Promise.all(DataArray).then((result) => {
+            if (`${print}`.toLowerCase() == 'y') {
+                const todos = result.filter((s) => s != null).map((val, index) => ({
+                    ["Sl No"]: index + 1,
+                    ["receivedAt"]: val.screenName,
+                    ["UserSessionId"]: val.UserSessionId,
+                    ["TID"]: val?.response?.transaction?.originalId,
+                }))
+                converter.json2csv(todos, (err, csv) => {
+                    if (err) {
+                        throw err
+                    }
+                    fs.writeFileSync('./assets/files/callBacks.csv', csv);
+                    setTimeout(() => {
+                        const file = `./assets/files/callBacks.csv`;
+                        res.download(file);
+                    }, 2000);
+                })
+            } else {
+                res.status(200).json(successAction(result.filter((x) => x != null), Message.success));
+            }
+        }).catch((err) => {
+            res.status(200).json(successAction({
+                data: "unable to find the records"
+            }, Message.success));
+        })
+    }).catch(Err => {
+        res.status(200).json(successAction({
+            data: "unable to find the records"
+        }, Message.success));
+    })
+}
+
+export const getDecryptToken = async (req, res, next) => {
+    try {
+        if (constants.encryptionEnabled === false || `${req.body.token}`.length < 25) {
+            const mock = {
+                data: {
+                    "token": 1243,
+                    "showId": req.body.token,
+                    "name": "",
+                    "mobile": "",
+                    "email": "",
+                    "Guest": "y"
+                }
+            }
+            res.status(200).json(successAction(mock, Message.success));
+        } else {
+            const data = await decryptService.Decrypt.decryptToken(req.body.token);
+            if (data && data.data && data.data.data) {
+                if (constants.validateUser === true) {
+                    const validuser = await SSOService.SSO.validateuser(data.data.data.token);
+                    if (validuser.data && validuser.data.status == "SUCCESS") {
+                        res.status(200).json(successAction(data.data, Message.success));
+                    } else {
+                        res.status(400).json(failAction(error.message));
+                    }
+                } else {
+                    res.status(200).json(successAction(data.data, Message.success));
+                }
+            } else {
+                res.status(400).json(failAction(error.message));
+            }
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message, error));
+    }
+};
+
+
+const getFilmsFn = async (from_date, to_date, filmID) => {
+    return new Promise((resolve, reject) => {
+        try {
+            FilmSessions.aggregate([
+                {
+                    $project: {
+                        _id: 1,
+                        scheduledFilmId: 1,
+                        sessionId: 1,
+                        screenNumber: 1,
+                        screenName: 1,
+                        screenNameAlt: 1,
+                        soldoutStatus: 1,
+                        startTime: 1,
+                        EventDetails: 1,
+                        TicketDetails: 1,
+                        areaCategoryCodes: 1,
+                        isAllocatedSeating: 1
+                    },
+                },
+                {
+                    $match: {
+                        "startTime": {
+                            ...from_date && { "$gte": from_date },
+                            ...to_date && { "$lte": to_date },
+                        },
+                        // "screenNumber": constants.SCREEN_NUMBER
+                        ...filmID && { "scheduledFilmId": filmID }
+                    },
+                },
+                {
+                    $lookup: {
+                        "from": Films.collection.name,
+                        "let": { "filmID": "$scheduledFilmId" },
+                        "pipeline": [
+                            // { "$project": { "Title": 1, "RunTime": 1, "ID": 1, "_id": 0 } },
+                            {
+                                "$match": {
+                                    "$expr": { "$eq": ["$ID", "$$filmID"] },
+                                }
+                            }
+                        ],
+                        as: "EventDetails",
+                    }
+                },
+                {
+                    "$unwind": "$EventDetails"
+                },
+                {
+                    $lookup: {
+                        "from": FilmSessionsTickets.collection.name,
+                        "let": { "sessionID_vrbl": "$sessionId" },
+                        "pipeline": [
+                            { "$project": { "sessionId": 1, "ticketTypeCode": 1, "description": 1, "priceInCents": 1, "taxInCents": 1, "_id": 0 } },
+                            {
+                                "$match": {
+                                    "$expr": { "$eq": ["$sessionId", "$$sessionID_vrbl"] },
+                                }
+                            }
+                        ],
+                        as: "TicketDetails",
+                    }
+                },
+                {
+                    "$unwind": "$TicketDetails"
+                },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$startTime" } },
+                        sessions: { $push: "$$ROOT" },
+                        count: { $sum: 1 },
+                    }
+                },
+                { $sort: { _id: 1 } },
+            ]).exec(async (err, data) => {
+                if (data.length > 0) {
+                    resolve(data.map((e => {
+                        const filter = e.sessions.filter((tag, index, array) => array.findIndex(t => t.sessionId == tag.sessionId) == index).map((d) => {
+                            return {
+                                ...d,
+                                time: TimeFormat(d.startTime),
+                                isArthouse: constants.AdonScrenns.artHouse.includes(d.screenNumber) || constants.AdonScrenns.pavilion.includes(d.screenNumber)
+                            }
+                        })
+                        return {
+                            ...e, sessions: filter, count: filter.length
+                        }
+                    }))
+                    );
+                } else {
+                    resolve([]);
+                }
+            });
+        } catch (error) {
+            resolve([]);
+        }
+    });
+
+}
+
+export const getShowDetails = async (req, res, next) => {
+    const { month, year, filmID } = req.body;
+    try {
+        const d = new Date();
+        const from_date = (d.getMonth() + 1 === month & year === d.getFullYear()) ? new Date() : new Date(year, month - 1, 1);// current Date
+        const to_date = new Date(from_date.getFullYear(), from_date.getMonth() + 1, 1) // Last day of Current Month
+        const nextMonth = new Date(from_date.getFullYear(), from_date.getMonth() + 2, 1) // Last day of Current Month
+
+        let i = 0;
+        let to_dateNew = new Date(from_date.getFullYear(), from_date.getMonth() + 1, 1) // Last day of Current Month
+        let nextMonthNew = new Date(from_date.getFullYear(), from_date.getMonth() + 2, 1) // Last day of Current Month
+
+        const checkOtherMonthData = () => {
+            return new Promise(async (resl, rejt) => {
+                try {
+                    do {
+                        const cnm = await constNextMonth(to_dateNew, nextMonthNew, filmID);
+                        if (cnm.length > 0) {
+                            resl(i + 1);
+                            break;
+                        } else {
+                            i++;
+                            to_dateNew.setMonth(to_dateNew.getMonth() + 1);
+                            nextMonthNew.setMonth(nextMonthNew.getMonth() + 1);
+                            if (i === 6) {
+                                resl(0);
+                                break;
+                            }
+                        }
+                    }
+                    while (i < 6);
+                } catch (err) {
+                    resl(0);
+                }
+            });
+        }
+        getFilmsFn(from_date, to_date, filmID).then(async (shows) => {
+            const cnm = await constNextMonth(to_date, nextMonth, filmID);
+            res.status(200).json(successAction(shows, Message.success, { nextMonth: (shows.length > 0) ? 0 : await checkOtherMonthData() }));
+        }).catch((err) => {
+            res.status(400).json(failAction(err));
+        })
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const list_shows = async (req, res, next) => {
+    const { month, year } = req.body;
+    try {
+        const d = new Date();
+        const from_date = (d.getMonth() + 1 === month & year === d.getFullYear()) ? new Date() : new Date(year, month - 1, 1);// current Date
+        const to_date = new Date(from_date.getFullYear(), from_date.getMonth() + 1, 1) // Last day of Current Month
+        const nextMonth = new Date(from_date.getFullYear(), from_date.getMonth() + 2, 1) // Last day of Current Month
+        getFilmsFn(from_date, to_date, false).then(async (shows) => {
+            res.status(200).json(successAction(shows, Message.success));
+        }).catch((err) => {
+            res.status(400).json(failAction(err));
+        })
+
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const getFilmDetails = async (req, res, next) => {
+    const { filmID } = req.body;
+    try {
+        const sessions = await getFilmsFn(new Date(), false, filmID);
+        let extraPrams = {};
+        if (sessions && sessions.length > 0 && sessions[0].sessions.length > 0) {
+            extraPrams.isArthouse = sessions[0].sessions[0].isArthouse
+            extraPrams.screenName = sessions[0].sessions[0].screenName
+            extraPrams.screenNameAlt = sessions[0].sessions[0].screenNameAlt
+            extraPrams.screenNumber = sessions[0].sessions[0].screenNumber
+            extraPrams.sessionsFound = true
+            extraPrams.nextAvaliable = sessions[0]._id
+        } else {
+            extraPrams.sessionsFound = false
+        }
+        Films.findOne({ "ID": filmID }).then(async (shows) => {
+            res.status(200).json(successAction({ ...shows._doc, ...extraPrams }, Message.success, { sessions: sessions }));
+        }).catch((err) => {
+            res.status(400).json(failAction(err));
+        })
+
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+
+const constNextMonth = (to_date, nextMonth, filmID) => FilmSessions.aggregate([
+    {
+        $project: {
+            _id: 1,
+            scheduledFilmId: 1,
+            sessionId: 1,
+            screenNumber: 1,
+            screenName: 1,
+            screenNameAlt: 1,
+            soldoutStatus: 1,
+            startTime: 1,
+            EventDetails: 1,
+            TicketDetails: 1,
+            areaCategoryCodes: 1
+        },
+    },
+    {
+        $match: {
+            "startTime": { "$gte": to_date, "$lte": nextMonth },
+            // "screenNumber": constants.SCREEN_NUMBER,
+            "scheduledFilmId": filmID
+        },
+    },
+]);
+
+
+export const BookingInit = async (req, res, next) => {
+    try {
+        const data = await vistaService.Bookings.BookingInit(req.body);
+        let { order } = data;
+        if (order) {
+            let session = new UserSessions({ ...order, ...{ consessionsAdded: false } });
+            session.save().then((savedData) => {
+                res.status(200).json(successAction(savedData, Message.success));
+            })
+        } else {
+            throw ({ message: 'Failed to initiate booking' });
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const cancelTransaction = async (req, res, next) => {
+    try {
+        const data = await vistaService.Bookings.cancelTransaction(req.body);
+        res.status(200).json(successAction(data, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+const getTicketTypes = async (areaCategoryCode, SessionId) => {
+    // Getting Session Ticket Data
+    let { ticketTypeCode = false } = (await FilmSessionTickets.findOne({
+        sessionId: SessionId,
+        areaCategoryCode: areaCategoryCode
+    }).select('ticketTypeCode sessionId areaCategoryCode description') || {});
+    return ticketTypeCode;
+}
+
+async function addSeatsQty(TicketTypes, userSessionId, SessionId, CinemaId, IsTicketPackage) {
+    let VistaBody = {
+        "userSessionId": userSessionId,
+        "CinemaId": CinemaId,
+        "SessionId": SessionId,
+        "BookingMode": 0,
+        "IsTicketPackage": IsTicketPackage,
+        "TicketTypes": TicketTypes,
+        "PackageTickets": [{}],
+        "ReturnOrder": true,
+        "ReturnSeatData": false,
+        "UserSelectedSeatingSupported": true,
+        "SkipAutoAllocation": true
+    };
+
+    const Order = (await vistaService.Bookings.addSeats(VistaBody) || {});
+    return Order;
+}
+async function AddSelectedSeats(SelectedSeats, userSessionId, SessionId, CinemaId) {
+    let VistaBody = {
+        "UserSessionId": userSessionId,
+        "CinemaId": CinemaId,
+        "SessionId": SessionId,
+        "ReturnOrder": true,
+        "SelectedSeats": SelectedSeats
+    };
+    const Order = (await vistaService.Bookings.addSelectedSeats(VistaBody) || {});
+    return Order;
+}
+
+
+export const procedeAddSeats = async (req, res, next) => {
+    try {
+        const { userSessionId, SelectedSeats, SessionId, CinemaId, IsTicketPackage } = req.body;
+        const session = await FilmSessions.findOne({ sessionId: SessionId });
+        const FilmsData = await Films.findOne({ ID: session.scheduledFilmId });
+        const AreaCateories = SelectedSeats.map(s => s.AreaCategoryCode);
+        const UniqueCategories = AreaCateories.filter((val, index) => AreaCateories.indexOf(val) == index);
+        let uniqtickets = [];
+        UniqueCategories.map((ae) => {
+            let tcdat = { AreaCategoryCode: ae, tickets: [] };
+            const a = SelectedSeats.filter((l) => l.AreaCategoryCode === ae);
+            a.map((sd) => { tcdat.tickets.push(sd) });
+            uniqtickets.push(tcdat)
+        })
+
+        const userData = await UserSessions.findOne({ userSessionId });
+        if (!userData) {
+            res.status(400).json(failAction("Invalid User"));
+        } else {
+            let ticketsCode = [];
+            uniqtickets.map((val) => {
+                const m = new Promise(async (res, rej) => {
+                    let { ticketTypeCode = false } = await FilmSessionsTickets.findOne({
+                        sessionId: SessionId,
+                        areaCategoryCode: val.AreaCategoryCode
+                    });
+                    res({ "TicketTypeCode": ticketTypeCode, "Qty": IsTicketPackage ? 1 : val.tickets.length })
+                })
+                ticketsCode.push(m)
+            })
+            Promise.all(ticketsCode).then(async (values) => {
+                const addSeats = await addSeatsQty(values, userSessionId, SessionId, CinemaId, IsTicketPackage)
+                if (addSeats) {
+                    return new Promise(async (resolve, reject) => {
+                        const bookingresp = await AddSelectedSeats(SelectedSeats, userSessionId, SessionId, CinemaId);
+                        const { Order, ErrorDescription = "Failed to add Selected Seats Please try after some time" } = bookingresp;
+                        if (Order) {
+                            let user = new DASBookedUsers({
+                                UserSessionId: Order.UserSessionId,
+                                sessionId: req.body.sessionId,
+                                qty: `${req.body.qty}`,
+                                screenName: session.screenName,
+                                ScreenNumber: session.screenNumber,
+                                RunTime: FilmsData.RunTime,
+                                Filmid: session.scheduledFilmId,
+                                showTimeDate: session.startTime,
+                                bookingDate: new Date().toISOString(),
+                                procedeResp: JSON.stringify(bookingresp.Order)
+                            });
+                            user.save();
+                            resolve({ Order });
+                        } else {
+                            reject({ message: ErrorDescription })
+                        }
+                    });
+                } else {
+                    res.status(400).json(failAction(error.message));
+                }
+            }).then(({ Order }) => {
+                res.status(200).json(successAction(Order, Message.success));
+            }).catch((error) => {
+                res.status(400).json(failAction(error.message));
+            })
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+}
+
+
+export const getBookedUser = async (req, res, next) => {
+    const { UserSessionId } = req.body;
+    try {
+        const data = await DASBookedUsers.findOne({ UserSessionId });
+        res.status(200).json(successAction(data, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+const addConcessionFunction = async (userSessionId, concessions) => {
+    return new Promise(async (res, rej) => {
+        // adding Concessions
+        try {
+            const concessioBody = {
+                "UserSessionId": userSessionId,
+                "CinemaId": "0000000001",
+                "Concessions": concessions,
+                "ReturnOrder": true
+            }
+            const addConcessions = await vistaService.Bookings.AddConsessions(concessioBody);
+            if (addConcessions.Order) {
+                const updateUSer = await DASBookedUsers.findOneAndUpdate({
+                    "UserSessionId": userSessionId
+                }, {
+                    procedeResp: JSON.stringify(addConcessions.Order)
+                });
+                if (updateUSer) {
+                    res({ concessionStatus: true, order: addConcessions.Order })
+                } else {
+                    res({ concessionStatus: true, order: addConcessions.Order })
+                }
+            } else {
+                res({ concessionStatus: false, order: addConcessions })
+            }
+        } catch {
+            res({ concessionStatus: false, order: null })
+        }
+    });
+}
+
+export const procedeAdons = async (req, res, next) => {
+    try {
+        const { userSessionId, concessions, qty, adons } = req.body;
+        const userData = await UserSessions.findOne({ userSessionId });
+        if (!userData) {
+            res.status(400).json(failAction("Invalid User"));
+        } else {
+            let pms = [];
+            const addEachAdon = (sessionId, time) => {
+                return new Promise(async (res, rej) => {
+                    setTimeout(async () => {
+                        const session = await FilmSessions.findOne({ sessionId: sessionId });
+                        let VistaBody = (TicketTypeCode) => ({
+                            "userSessionId": userSessionId,
+                            "CinemaId": '0000000001',
+                            "SessionId": sessionId,
+                            "BookingMode": 0,
+                            "TicketTypes": [
+                                {
+                                    "TicketTypeCode": TicketTypeCode,
+                                    "Qty": +qty
+                                }
+                            ],
+                            "ReturnOrder": true,
+                            "ReturnSeatData": false,
+                            "UserSelectedSeatingSupported": true,
+                            "SkipAutoAllocation": true
+                        });
+                        // Getting Session Ticket Data
+                        let { ticketTypeCode = false } = (await FilmSessionsTickets.findOne({
+                            sessionId: sessionId,
+                            areaCategoryCode: session.areaCategoryCodes[0]
+                        }).select('ticketTypeCode sessionId areaCategoryCode description') || {});
+                        if (ticketTypeCode) {
+                            setTimeout(async () => {
+                                const adonResp = (await vistaService.Bookings.addSeats(VistaBody(ticketTypeCode)) || {});
+                                if (adonResp.Order) {
+                                    res({ addonStatus: true, sessionId: sessionId, adonResp: adonResp, reqBody: VistaBody(ticketTypeCode) })
+                                } else {
+                                    res({ addonStatus: false, sessionId: sessionId, adonResp: adonResp, reqBody: VistaBody(ticketTypeCode) })
+                                }
+                            }, 2000);
+                        } else {
+                            res({ addonStatus: false, sessionId: sessionId, adonResp: null, reqBody: null })
+                        }
+                    }, time);
+                });
+            }
+            adons.map((e, index) => { pms.push(addEachAdon(e, index * 1000)); });
+            Promise.all(pms).then((data) => {
+                return new Promise((resolve, reject) => {
+                    if (adons.length == 0) {
+                        resolve([]);
+                    } else {
+                        const failed = data.filter((d) => d.addonStatus == false);
+                        resolve(failed);
+                    }
+                });
+            }).then((adonsResp) => {
+                addConcessionFunction(userSessionId, concessions).then(async ({ concessionStatus, order }) => {
+                    if (concessionStatus == true) {
+                        res.status(200).json(successAction({ concessionResp: order, adonsStatus: adonsResp }, Message.success));
+                    } else {
+                        const concessionResp = await vistaService.Bookings.getOrder({
+                            "UserSessionId": userSessionId,
+                            "CinemaId": "0000000001",
+                            "ReturnOrder": true
+                        });
+                        if (concessionResp.Order) {
+                            const updateUSer = await DASBookedUsers.findOneAndUpdate({
+                                "UserSessionId": userSessionId
+                            }, {
+                                procedeResp: JSON.stringify(concessionResp.Order)
+                            });
+
+                            if (updateUSer) {
+                                res.status(200).json(successAction({ concessionResp: concessionResp.Order, adonsStatus: adonsResp }, Message.success));
+                            } else {
+                                res.status(200).json(successAction({ concessionResp: concessionResp.Order, adonsStatus: adonsResp }, Message.success));
+                            }
+
+                        } else {
+                            res.status(400).json(failAction("order returned null from vista"));
+                        }
+                    }
+                })
+            }).catch((err) => {
+                res.status(400).json(failAction(err));
+            });
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+}
+
+const returnErrorUI = (req, res, pay, Er, UserSessionId) => {
+    DASBookedUsers.findOneAndUpdate({
+        "UserSessionId": UserSessionId
+    }, {
+        "ErrorLog": JSON.stringify(Er)
+    }).then(() => {
+        if (pay === true) {
+            res.writeHead(301, { Location: constants.RETURN_URL_FAILED(req.protocol, req.headers.host, null) });
+            return res.end()
+        } else {
+            res.status(400).json(failAction(Er));
+        }
+    }).catch((err) => {
+        if (pay === true) {
+            res.writeHead(301, { Location: constants.RETURN_URL_FAILED(req.protocol, req.headers.host, null) });
+            return res.end()
+        } else {
+            res.status(400).json(failAction(err));
+        }
+    })
+}
+
+export const CommitTransaction = async (req, res, next, pay = false) => {
+    const { UserSessionId } = req.body;
+    try {
+        const { CustomerEmail, CustomerPhone, CustomerName, PaymentValueCents } = req.body;
+        const bookedUser = await DASBookedUsers.findOne({ UserSessionId: UserSessionId });
+
+        let body = {
+            "UserSessionId": UserSessionId,
+            "GeneratePrintStream": true,
+            "ReturnPrintStream": true,
+            "PrintStreamType": 1,
+            "PrintTemplateName": constants.API_VALUES(),
+            "CustomerEmail": CustomerEmail,
+            "CustomerPhone": CustomerPhone,
+            "CustomerName": CustomerName,
+            "PaymentInfocollection": [
+                {
+                    "CardNumber": "",
+                    "CardType": "JioMoney",
+                    "PaymentTenderCategory": "CREDIT",
+                    "CardExpiryMonth": "",
+                    "CardExpiryYear": "",
+                    "PaymentValueCents": PaymentValueCents,
+                    "PaymentSystemId": "-",
+                    "CardCVC": "111",
+                    "BankTransactionNumber": "",
+                    "BankAuthCode": ""
+                }
+            ]
+        }
+        const commitStartTime = new Date().toLocaleString()
+        const data = await vistaService.Bookings.commitTransation(body);
+        if (data) {
+            const { ErrorDescription, CinemaID, VistaBookingNumber, VistaBookingId, VistaTransNumber, HistoryID, PrintStream } = data;
+            const result = {
+                ErrorDescription, CinemaID, VistaBookingNumber, VistaBookingId, VistaTransNumber, HistoryID
+            };
+            if (ErrorDescription === "OK") {
+                let ticketData = {};
+                if (PrintStream) {
+                    PrintStream.split("||")[0].split("~").forEach(element => {
+                        let val = element.split("=");
+                        if (val.length == 2) {
+                            ticketData[val[0]] = val[1];
+                        }
+                    });
+                }
+                // Updating User Record
+                DASBookedUsers.findOneAndUpdate({
+                    "UserSessionId": UserSessionId
+                }, {
+                    CustomerPhone, CustomerEmail, CustomerName, VistaBookingId, VistaTransNumber, HistoryID, CinemaID,
+                    txtFilmName: ticketData.txtFilmName,
+                    txtShowTime: ticketData.txtShowTime,
+                    txtDoorNum: ticketData.txtDoorNum,
+                    txtLevel: ticketData.txtLevel,
+                    txtTheatre: ticketData.txtTheatre,
+                    UserIp: req.ip,
+                }).then(({ qty, screenName, RunTime, showTimeDate = null, ScreenNumber, PaytransactionID }) => {
+                    const URL = `${req.protocol + "://" + req.headers.host}/mticket/download/${UserSessionId}`;
+                    const smsBody = {
+                        qty,
+                        id: `${VistaBookingId}`,
+                        date: new Date(showTimeDate).toDateString(),
+                        time: TimeFormat(showTimeDate),
+                        venu: `${screenName}`,
+                        ScreenNumber: ScreenNumber,
+                        link: `${URL}`,
+                        CustomerPhone,
+                        eventName: `${ticketData.txtFilmName}`.split(' ').filter(s => s != '').join(" "),
+                        level: `${ticketData.txtLevel}`,
+                        door: `${ticketData.txtDoorNum}`,
+                        procedeSeats: bookedUser,
+                        ...{ NonSeated: JSON.parse(`${bookedUser.procedeResp}`).Sessions.filter((d) => d.AllocatedSeating == true).length == 0 }
+                    }
+                    // Send message
+                    const Message = constants.smsText(smsBody);
+                    const WhatsAppBody = WhatssappTextBack(smsBody);
+                    smsService.SMS.sendSms({ CustomerPhone, UserSessionId, message: Message });
+                    whatsAppService.WhatsApp.send(WhatsAppBody);
+
+                    const invoiceProcede = JSON.parse(bookedUser.procedeResp);
+                    generateQRCode(VistaBookingId).then(async (QRCODE) => {
+                        const item = invoiceProcede.Sessions.map((s) => {
+                            let pr = 0;
+                            let tax = 0;
+                            s.Tickets.map((t) => pr = pr + t.PriceCents)
+                            s.Tickets.map((t) => tax = tax + t.TaxCents)
+                            return {
+                                amount: ((pr - tax) / 100) / s.Tickets.length,
+                                tax: (tax / 100) / s.Tickets.length,
+                                purchaseTitel: s.FilmTitle,
+                                QTY: s.Tickets.length,
+                            }
+                        });
+                        let foodItems = [];
+                        const food = await vistaService.Bookings.getConsessionsitem("0000000001");
+                        if (food && invoiceProcede.Concessions) {
+                            const uni = invoiceProcede.Concessions.map(item => item.ItemId).filter((value, index, self) => self.indexOf(value) === index);
+                            foodItems = uni.map((e) => {
+                                let pr = 0;
+                                let tax = 0;
+                                let name = food.ConcessionItems.filter((k) => k.Id == e)[0].DescriptionAlt
+                                invoiceProcede.Concessions.filter((h) => h.ItemId == e).map((b) => {
+                                    pr = pr + b.FinalPriceCents;
+                                    tax = tax + b.TaxCents;
+                                })
+                                return {
+                                    amount: ((pr - tax) / 100) / invoiceProcede.Concessions.filter((h) => h.ItemId == e).length,
+                                    tax: (tax / 100) / invoiceProcede.Concessions.filter((h) => h.ItemId == e).length,
+                                    purchaseTitel: name,
+                                    QTY: invoiceProcede.Concessions.filter((h) => h.ItemId == e).length,
+                                }
+                            })
+                        }
+                        let BookingFee = [];
+                        if (invoiceProcede && invoiceProcede.BookingFeeValueCents) {
+                            let pr = 0;
+                            let tax = 0;
+                            invoiceProcede.BookingFees.map((s) => {
+                                pr = pr + s.FinalPriceInCents - s.TaxInCents;
+                                tax = tax + s.TaxInCents;
+                            });
+                            BookingFee = [{
+                                amount: pr / 100,
+                                tax: (tax / 100),
+                                purchaseTitel: "Convenience Fee",
+                                QTY: 1,
+                            }]
+                        }
+                        const invoiceBody = {
+                            items: [...item, ...foodItems, ...BookingFee,],
+                            bookingID: VistaBookingId,
+                            invoiceDate: new Date(showTimeDate).toLocaleString(),
+                            QRCODE: QRCODE,
+                            eamil: CustomerEmail,
+                            name: CustomerName,
+                            txtInvoiceNo: ticketData.txtInvoiceNo,
+                            screenName: screenName,
+                            PaytransactionID: PaytransactionID
+                        }
+                        const invoiceBodyMock = { items: [], bookingID: "", invoiceDate: "", QRCODE: "", eamil: "", name: "", txtInvoiceNo: "" }
+                        // Sending E-mail
+                        sendBookingEmail({
+                            ...{ procedeSeats: bookedUser },
+                            ...ticketData,
+                            ...pay === true && { invoiceBody: invoiceBody },
+                            ...pay === false && { invoiceBody: invoiceBodyMock },
+                            ...{ pay: pay },
+                            ...{ showTimeDate, VistaBookingId, QRCODE, CustomerPhone, CustomerEmail, CustomerName, qty, screenName, RunTime },
+                            ...{ NonSeated: JSON.parse(`${bookedUser.procedeResp}`).Sessions.filter((d) => d.AllocatedSeating == true).length == 0 }
+                        });
+                        DASBookedUsers.findOneAndUpdate({
+                            "UserSessionId": UserSessionId
+                        }, {
+                            "checkoutresponse": JSON.stringify({ Booking: { ...data, mticket: URL, QRCODE: QRCODE, smsText: Message } })
+                        }).then(async () => {
+                            if (pay === true) {
+                                res.writeHead(301, { Location: constants.RETURN_URL_UI(req.protocol, req.headers.host, UserSessionId, bookedUser.Filmid) });
+                                return res.end()
+                            } else {
+                                res.status(200).json(successAction({
+                                    Booking: { ...data, mticket: URL, QRCODE: QRCODE, smsText: Message }
+                                }, Message.success));
+                            }
+                        }).catch(() => {
+                            if (pay === true) {
+                                res.writeHead(301, { Location: constants.RETURN_URL_UI(req.protocol, req.headers.host, UserSessionId) });
+                                return res.end()
+                            } else {
+                                res.status(200).json(successAction({
+                                    Booking: { ...data, mticket: URL, QRCODE: QRCODE, smsText: Message }
+                                }, Message.success));
+                            }
+                        })
+                    }).catch(err => {
+                        returnErrorUI(req, res, pay, {
+                            ErrorAt: "Commit transaction",
+                            ErrorMessage: `Error while commiting the transaction  1`,
+                            ErrorData: err,
+                            at: new Date().toLocaleString(),
+                            commitStartTime: commitStartTime
+                        }, UserSessionId);
+                    });
+                });
+            } else {
+                returnErrorUI(req, res, pay, {
+                    ErrorAt: "Commit transaction",
+                    ErrorMessage: `Error from vista commit transaction 1`,
+                    ErrorData: data,
+                    bodySentToVista: body,
+                    at: new Date().toLocaleString(),
+                    commitStartTime: commitStartTime
+
+                }, UserSessionId);
+            }
+        } else {
+            returnErrorUI(req, res, pay, {
+                ErrorAt: "Commit transaction",
+                ErrorMessage: `Error from vista commit transaction 2`,
+                ErrorData: data,
+                bodySentToVista: body,
+                at: new Date().toLocaleString(),
+                commitStartTime: commitStartTime
+            }, UserSessionId);
+        }
+    } catch (error) {
+        returnErrorUI(req, res, pay, {
+            ErrorAt: "Commit transaction",
+            ErrorMessage: `Error while commiting the transaction 0`,
+            ErrorData: error,
+            at: new Date().toLocaleString(),
+        }, UserSessionId);
+    }
+};
+
+
+
+export const addSeatsGetBestView = async (req, res, next) => {
+    const session = await FilmSessions.findOne({ sessionId: req.body.SessionId });
+    const FilmsData = await Films.findOne({ ID: session.scheduledFilmId });
+    let VistaBody = (TicketTypeCode) => ({
+        "userSessionId": req.body.userSessionId,
+        "CinemaId": "0000000001",
+        "SessionId": req.body.SessionId,
+        "BookingMode": 0,
+        "TicketTypes": [
+            {
+                "TicketTypeCode": TicketTypeCode,
+                "Qty": +req.body.qty
+            }
+        ],
+        "ReturnOrder": true,
+        "ReturnSeatData": false,
+        "UserSelectedSeatingSupported": true,
+        "SkipAutoAllocation": false
+    })
+    try {
+        // Getting Session Ticket Data
+        let { ticketTypeCode = false } = (await FilmSessionTickets.findOne({
+            sessionId: req.body.SessionId,
+            areaCategoryCode: req.body.areaCategoryCode
+        }).select('ticketTypeCode sessionId areaCategoryCode description') || {});
+        UserSessions.findOne({ userSessionId: req.body.userSessionId }).then(data => {
+            new Promise((resolve, reject) => {
+                // If already qty added with this session ID then we are relesing those seats else going to next step
+                if (data) {
+                    vistaService.Bookings.cancelTransaction({
+                        userSessionId: req.body.userSessionId
+                    }).then((res) => { resolve(); }).catch((err) => { resolve(); })
+                } else { resolve(); }
+            }).then(async () => {
+                if (ticketTypeCode) {
+                    const { Order } = (await vistaService.Bookings.addSeats(VistaBody(ticketTypeCode)) || {});
+                    if (Order) {
+                        // Updating User SessionTiket
+                        UserSessions.findOneAndUpdate({
+                            userSessionId: req.body.userSessionId,
+                            lastAreaCode: req.body.areaCategoryCode,
+                            qty: +req.body.qty,
+                            SessionId: req.body.SessionId,
+                            TicketTypeCode: ticketTypeCode
+                        }).then(val => { }).catch(err => { });
+
+                        let user = new DASBookedUsers({
+                            UserSessionId: req.body.userSessionId,
+                            sessionId: req.body.SessionId,
+                            qty: +`${req.body.qty}`,
+                            screenName: session.screenName,
+                            ScreenNumber: session.screenNumber,
+                            RunTime: FilmsData.RunTime,
+                            Filmid: session.scheduledFilmId,
+                            showTimeDate: session.startTime,
+                            bookingDate: new Date().toISOString(),
+                            procedeResp: JSON.stringify(Order)
+                        });
+                        user.save();
+
+
+                        res.status(200).json(successAction(Order, Message.success));
+                    } else {
+                        res.status(400).json(failAction("Seats not avaliable, Please try in other categorie"));
+                    }
+                } else {
+                    res.status(400).json(failAction("Not able to find tickets, Please try in other categories"));
+                }
+            })
+        }).catch((err) => { throw (err); });
+    } catch (error) {
+        res.status(400).json(failAction((error.message) || error));
+    }
+};
+
+export const getConsessions = async (req, res, next) => {
+    try {
+        const data = await vistaService.Bookings.getConsessions("0000000001");
+        res.status(200).json(successAction(data, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const AddConsessions = async (req, res, next) => {
+    const { UserSessionId } = req.body;
+    try {
+        UserSessions.findOne({ userSessionId: UserSessionId }).then(async (user) => {
+            if (user) {
+                const data = await vistaService.Bookings.AddConsessions({ ...req.body, ...user.consessionsAdded && { Concessions: [] } });
+                if (data.Order) {
+                    UserSessions.findOneAndUpdate({
+                        userSessionId: UserSessionId,
+                        consessionsAdded: true
+                    }).then(() => {
+                        res.status(200).json(successAction(data, Message.success));
+                    }).catch((Err) => {
+                        res.status(400).json(failAction("Cannot add concessions for this session"));
+                    })
+                } else {
+                    res.status(400).json(failAction("Cannot add concessions for this session"));
+                }
+            } else {
+                res.status(400).json(failAction("Invalid UserID!"));
+            }
+        }).catch((err) => {
+            res.status(400).json(failAction("Invalid UserID!"));
+        })
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+
+export const getSeatlayout = async (req, res, next) => {
+    try {
+        const data = await vistaService.Bookings.getSeatlayout(req.body.cinemaId, req.body.sessionID);
+        const tickets = await vistaService.Bookings.getTicketTypes(req.body.cinemaId, req.body.sessionID);
+        let tData = [];
+        if (tickets.Tickets) {
+            tData = tickets.Tickets
+        }
+        res.status(200).json(successAction({ ...data, tickets: tData }, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const bookSeats = async (req, res, next) => {
+    try {
+        const data = await vistaService.Bookings.bookSeats(req.body);
+        res.status(200).json(successAction(data, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const getPriceForArea = async (req, res, next) => {
+    const { areaCategoryCode, sessionId } = req.body;
+    try {
+        const data = await FilmSessionTickets.findOne({ areaCategoryCode, sessionId });
+        res.status(200).json(successAction(data, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+export const paymentSuccess = async (req, res, next) => {
+    try {
+        const { userId, paymentType } = req.params;
+        res.status(200).json(successAction({
+            userId: userId,
+            paymentType: paymentType
+        }, Message.success));
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+
+
+const getFormatedAdon = (e, screenNumber) => {
+    let movies = [];
+    const value = e.filter((s) => s.screenNumber == screenNumber && (new Date(s.startTime) > new Date())).map((d) => {
+        return {
+            ...d,
+            time: TimeFormat(d.startTime),
+        }
+    });
+    const uniq = value.filter((v, i, a) => a.findIndex((h) => h.scheduledFilmId == v.scheduledFilmId) == i);
+    uniq.map((r) => {
+        movies.push(value.filter((s) => s.scheduledFilmId == r.scheduledFilmId))
+    });
+    return movies
+}
+
+const getArrayhouses = (e, type) => {
+    let movies = [];
+    const value = e.filter((s) => type.includes(s.screenNumber) && (new Date(s.startTime) > new Date())).map((d) => {
+        return {
+            ...d,
+            time: TimeFormat(d.startTime),
+        }
+    });
+    const uniq = value.filter((v, i, a) => a.findIndex((h) => h.scheduledFilmId == v.scheduledFilmId) == i);
+    uniq.map((r) => {
+        movies.push(value.filter((s) => s.scheduledFilmId == r.scheduledFilmId))
+    });
+    return movies
+}
+
+
+
+const GetAdonfroQuery = async (from_date, to_date) => {
+    return new Promise((resolve, reject) => {
+        try {
+            FilmSessions.aggregate([
+                {
+                    $project: {
+                        _id: 1,
+                        scheduledFilmId: 1,
+                        sessionId: 1,
+                        screenNumber: 1,
+                        screenName: 1,
+                        screenNameAlt: 1,
+                        soldoutStatus: 1,
+                        startTime: 1,
+                        EventDetails: 1,
+                        TicketDetails: 1,
+                        areaCategoryCodes: 1,
+                        isAllocatedSeating: 1
+                    },
+                },
+                {
+                    $match: {
+                        "startTime": { "$gte": from_date, "$lte": to_date },
+                        "screenNumber": { "$in": [constants.AdonScrenns.cube, constants.AdonScrenns.das, constants.AdonScrenns.studio, ...constants.AdonScrenns.artHouse, ...constants.AdonScrenns.pavilion] },
+                        "isAllocatedSeating": false
+                    },
+                },
+                {
+                    $lookup: {
+                        "from": Films.collection.name,
+                        "let": { "filmID": "$scheduledFilmId" },
+                        "pipeline": [
+                            { "$project": { "Title": 1, "RunTime": 1, "ID": 1, "_id": 0 } },
+                            {
+                                "$match": {
+                                    "$expr": { "$eq": ["$ID", "$$filmID"] },
+                                }
+                            }
+                        ],
+                        as: "EventDetails",
+                    }
+                },
+                {
+                    "$unwind": "$EventDetails"
+                },
+                {
+                    $lookup: {
+                        "from": FilmSessionsTickets.collection.name,
+                        "let": { "sessionID_vrbl": "$sessionId" },
+                        "pipeline": [
+                            { "$project": { "sessionId": 1, "ticketTypeCode": 1, "description": 1, "priceInCents": 1, "taxInCents": 1, "_id": 0 } },
+                            {
+                                "$match": {
+                                    "$expr": { "$eq": ["$sessionId", "$$sessionID_vrbl"] },
+                                }
+                            }
+                        ],
+                        as: "TicketDetails",
+                    }
+                },
+                {
+                    "$unwind": "$TicketDetails"
+                },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: "%Y-%m-%d", date: "$startTime" } },
+                        sessions: { $push: "$$ROOT" },
+                        count: { $sum: 1 },
+                    }
+                },
+                { $sort: { _id: 1 } },
+            ]).exec(async (err, data) => {
+                if (data.length > 0) {
+                    const filteredData = data[0].sessions.filter((v, i, a) => a.findIndex(v2 => (v2.sessionId == v.sessionId)) === i);
+                    resolve([{
+                        cube: getFormatedAdon(filteredData, constants.AdonScrenns.cube),
+                        studio: getFormatedAdon(filteredData, constants.AdonScrenns.studio),
+                        artHouse: getArrayhouses(filteredData, constants.AdonScrenns.artHouse),
+                        pavilion: getArrayhouses(filteredData, constants.AdonScrenns.pavilion),
+                        fountain: filteredData.filter((s) => s.screenNumber == constants.AdonScrenns.das && (new Date(s.startTime) > new Date())).map((d) => {
+                            return {
+                                ...d,
+                                time: TimeFormat(d.startTime),
+                            }
+                        }),
+                        allAdons: filteredData.filter((s) => (new Date(s.startTime) > new Date())).map((d) => {
+                            return {
+                                ...d,
+                                time: TimeFormat(d.startTime),
+                                cube: d
+                            }
+                        })
+                    }]
+                    );
+                } else {
+                    resolve([]);
+                }
+            });
+        } catch (error) {
+            resolve([]);
+        }
+    });
+}
+
+// get addond
+export const GetAdons = async (req, res, next) => {
+    const { month, year, date } = req.body;
+    try {
+        const d = new Date();
+        const from_date = new Date(year, month - 1, date);// current Date
+        const to_date = new Date(from_date.getFullYear(), from_date.getMonth(), from_date.getDate() + 1) // Last day of Current Month
+        GetAdonfroQuery(from_date, to_date).then(async (shows) => {
+            res.status(200).json(successAction(shows, Message.success));
+        }).catch((err) => {
+            res.status(400).json(failAction(err));
+        })
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+};
+
+
+const checkRecursiveTransaction = (tid, paymentparms, count) => {
+    return new Promise(async (resolve) => {
+        const payment = await JIOMoneyService.payments.checkStatus(tid, paymentparms.xtraceid, paymentparms.appaccesstoken, paymentparms.appidtoken);
+        setTimeout(() => {
+            try {
+                resolve({ status: payment.transactionList[0].transaction.status, pay: payment.transactionList[0] });
+            } catch {
+                resolve("FAILED", null)
+            }
+        }, 3000);
+    }).then(({ status, pay }) => {
+        if (status === "SUCCESS") {
+            return { status, pay };
+        } else {
+            if (count <= 4) {
+                return checkRecursiveTransaction(tid, paymentparms, count + 1)
+            } else {
+                return { status, pay };
+            }
+        }
+    })
+}
+
+
+const returnErroCheckTransaction = (UserSessionId, Er, req, res) => {
+    DASBookedUsers.findOneAndUpdate({
+        "UserSessionId": UserSessionId
+    }, {
+        "ErrorLog": JSON.stringify(Er),
+    }).then(() => {
+        res.writeHead(301, { Location: constants.RETURN_URL_FAILED(req.protocol, req.headers.host, null) });
+        return res.end();
+    }).catch((err) => {
+        res.writeHead(301, { Location: constants.RETURN_URL_FAILED(req.protocol, req.headers.host, null) });
+        return res.end();
+    })
+}
+
+
+
+export const checkTransaction = async (req, res, next) => {
+    const { UserSessionId } = req.params;
+    try {
+        const data = await DASBookedUsers.findOne({ UserSessionId });
+        if (data) {
+            const paymentparms = JSON.parse(data.paymentparms);
+            const ticketScreen = JSON.parse(data.ticketScreen);
+            checkRecursiveTransaction(req.query.tid, paymentparms, 0).then(({ status, pay }) => {
+                DASBookedUsers.findOneAndUpdate({ "UserSessionId": UserSessionId }, {
+                    "payStatus": JSON.stringify(status),
+                    "PaytransactionID": req.query.tid,
+                    "paymentEndTIme": new Date().toLocaleString(),
+                }).then(async () => {
+                    if (status === "SUCCESS") {
+                        const reqbody = {
+                            body: {
+                                ...ticketScreen.commitBody,
+                            },
+                            ip: req.ip,
+                            protocol: req.protocol,
+                            headers: req.headers
+                        };
+                        const updatedUser = await DASBookedUsers.findOne({ UserSessionId });
+                        if (updatedUser.IsBookingRespSend != 'y') {
+                            DASBookedUsers.findOneAndUpdate({ "UserSessionId": UserSessionId }, {
+                                "IsBookingRespSend": 'y',
+                            }).then((updated) => { });
+                            let vCents = ticketScreen.commitBody.PaymentValueCents;
+                            let pCents = Math.ceil(pay.amount.netAmount * 100);
+                            if ((pCents >= (vCents - 1)) && (pCents <= (vCents + 1))) {
+                                CommitTransaction(reqbody, res, next, true)
+                            } else {
+                                returnErroCheckTransaction(UserSessionId, {
+                                    ErrorAt: "Transaction amount is invalid",
+                                    ErrorMessage: `checkout repsonse failed`,
+                                    ErrorData: 'null',
+                                    commitBody: reqbody
+                                }, req, res)
+                            }
+                        } else if ((updatedUser.checkoutresponse && updatedUser.IsBookingRespSend == 'y')) {
+                            res.writeHead(301, { Location: constants.RETURN_URL_UI(req.protocol, req.headers.host, UserSessionId, null) });
+                            return res.end()
+                        } else {
+                            returnErroCheckTransaction(UserSessionId, {
+                                ErrorAt: "Transaction already commited by s2s callback",
+                                ErrorMessage: `checkout repsonse failed`,
+                                ErrorData: 'null',
+                            }, req, res)
+                        }
+                    } else {
+                        returnErroCheckTransaction(UserSessionId, {
+                            ErrorAt: "Verify Transaction",
+                            ErrorMessage: `Got transaction status as "${status}" from JIO Money API`,
+                            ErrorData: status,
+                        }, req, res)
+                    }
+                }).catch((err) => {
+                    console.log(err);
+                    returnErroCheckTransaction(UserSessionId, {
+                        ErrorAt: "Verify Transaction",
+                        ErrorMessage: `User not found payment might success/failed`,
+                        ErrorData: err,
+                    }, req, res)
+                })
+            }).catch((err) => {
+                returnErroCheckTransaction(UserSessionId, {
+                    ErrorAt: "Verify Transaction",
+                    ErrorMessage: `Unable to verify the transaction at second first stage`,
+                    ErrorData: err,
+                }, req, res)
+            })
+        } else {
+            returnErroCheckTransaction(UserSessionId, {
+                ErrorAt: "Verify Transaction",
+                ErrorMessage: `User Data not found in local DB`,
+                ErrorData: data,
+            }, req, res)
+        }
+    } catch (error) {
+        returnErroCheckTransaction(UserSessionId, {
+            ErrorAt: "Verify Transaction",
+            ErrorMessage: `Catch block in verfiy transaction`,
+            ErrorData: error,
+        }, req, res)
+    }
+};
+
+export const JIOMoneyCallBack = async (req, res, next) => {
+    try {
+        setTimeout(() => {
+            if (req.body?.transaction?.invoice) {
+                DASBookedUsers.findOne({ UserSessionId: req.body?.transaction?.invoice }).then((user) => {
+                    const ticketScreen = JSON.parse(user.ticketScreen);
+                    const reqbody = {
+                        body: {
+                            ...ticketScreen.commitBody,
+                        },
+                        ip: req.ip,
+                        protocol: constants.payMentCallBack.protocol,
+                        headers: {
+                            host: constants.payMentCallBack.host
+                        }
+                    };
+                    if (user.IsBookingRespSend !== 'y') {
+                        const resp = new JioMoneyCallBack({
+                            response: JSON.stringify(req.body),
+                            receivedAt: new Date().toISOString(),
+                            UserSessionId: req.body?.transaction?.invoice
+                        });
+                        resp.save().then((r) => { });
+                        DASBookedUsers.findOneAndUpdate({ "UserSessionId": user.UserSessionId }, {
+                            "IsBookingRespSend": 'y',
+                            "payStatus": req.body?.transaction?.status,
+                            "PaytransactionID": req.body?.transaction?.originalId,
+                            "paymentEndTIme": new Date().toLocaleString(),
+                        }).then((updated) => {
+                            if (req.body?.transaction?.status == 'SUCCESS') {
+                                // Commit transaction and send emails and smms
+                                let vCents = ticketScreen.commitBody.PaymentValueCents;
+                                let pCents = Math.ceil(req.body?.amount?.netAmount * 100);
+                                if ((pCents >= (vCents - 1)) && (pCents <= (vCents + 1))) {
+                                    CommitTransaction(reqbody, res, next, true);
+                                }
+                            } else {
+                                // res.send({ msg: "payment status is failed" })
+                            }
+                        })
+                    } else {
+                        // res.send({ msg: "response already sent" })
+                    }
+                }).catch((err) => {
+                    // res.send({ msg: "user not found" })
+                })
+            } else {
+                // res.send({ msg: "invoice number not found" })
+            }
+        }, 60000);
+        res.status(200).json({ status: 'ok' })
+    } catch (error) {
+        res.status(200).json({ status: 'ok' })
+
+    }
+};
+
+
+
+export const addNonSeatedShow = async (req, res, next) => {
+    try {
+        const { userSessionId, qty, session, TicketCodes } = req.body;
+        const sessionData = await FilmSessions.findOne({ sessionId: session });
+        const FilmsData = await Films.findOne({ ID: sessionData.scheduledFilmId });
+        const userData = await UserSessions.findOne({ userSessionId });
+        if (!userData) {
+            res.status(400).json(failAction("Invalid User"));
+        } else {
+            const addSession = (sessionId) => {
+                return new Promise(async (res, rej) => {
+                    let VistaBody = () => ({
+                        "userSessionId": userSessionId,
+                        "CinemaId": '0000000001',
+                        "SessionId": sessionId,
+                        "BookingMode": 0,
+                        "TicketTypes": TicketCodes.map((t => {
+                            return {
+                                "TicketTypeCode": t.code,
+                                "Qty": +t.qty
+                            }
+                        })),
+                        "ReturnOrder": true,
+                        "ReturnSeatData": false,
+                        "UserSelectedSeatingSupported": true,
+                        "SkipAutoAllocation": true
+                    });
+                    setTimeout(async () => {
+                        const adonResp = (await vistaService.Bookings.addSeats(VistaBody()) || {});
+                        if (adonResp.Order) {
+                            res({ addonStatus: true, sessionId: sessionId, adonResp: adonResp, reqBody: VistaBody() })
+                        } else {
+                            res({ addonStatus: false, sessionId: sessionId, adonResp: adonResp, reqBody: VistaBody() })
+                        }
+                    }, 2000);
+                });
+            }
+            addSession(session).then(async (data, rej) => {
+                if (data.addonStatus == true) {
+                    let user = new DASBookedUsers({
+                        UserSessionId: userSessionId,
+                        sessionId: session,
+                        qty: `${req.body.qty}`,
+                        screenName: sessionData.screenName,
+                        ScreenNumber: sessionData.screenNumber,
+                        RunTime: FilmsData.RunTime,
+                        Filmid: sessionData.scheduledFilmId,
+                        showTimeDate: sessionData.startTime,
+                        bookingDate: new Date().toISOString(),
+                        procedeResp: JSON.stringify(data.adonResp.Order),
+                    });
+                    user.save((d) => {
+                        res.status(200).json(successAction({ concessionResp: data.adonResp.Order }, Message.success));
+                    });
+                } else {
+                    res.status(400).json(failAction());
+                }
+            })
+        }
+    } catch (error) {
+        res.status(400).json(failAction(error.message));
+    }
+}

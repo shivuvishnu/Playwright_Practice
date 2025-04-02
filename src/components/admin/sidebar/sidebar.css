@@ -1,0 +1,23 @@
+.AdminSidebar {
+    background-color: #a67d54;
+    color: white;
+    width: 200px;
+    height: 100%;
+    left: 0;
+    position: fixed;
+}
+
+.AdminSidebar .MainMenus {
+    padding: 0px;
+    list-style: none;
+}
+
+.AdminSidebar .MainMenus .MainMenuItem {
+    padding: 15px 20px;
+    cursor: pointer;
+}
+
+.AdminSidebar .MainMenus .MainMenuItem:hover {
+    background-color: #d6d1ca;
+    color: black;
+}
