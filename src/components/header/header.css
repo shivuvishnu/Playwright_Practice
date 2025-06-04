@@ -6,12 +6,12 @@
     top: 0;
     background-color: white;
     border-bottom: 1px solid #ebe0e0;
-    z-index: 99999;
+    z-index: 10;
 }
 
 .HeaderDiv {
     display: flex;
-    margin: 0 50px;
+    margin: 8px 24px;
     justify-content: space-between;
 }
 .HeaderDiv .MenuList {

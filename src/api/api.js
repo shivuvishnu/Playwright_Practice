@@ -57,12 +57,13 @@ const payments = {
 }
 
 const films = {
-    listFIlms: () => requests.get(routes.listFIlms),
-    filmDetails: (id) => requests.get(routes.filmDetails(id)),
+    listFIlms: (pageDetails) => requests.get(routes.listFIlms(pageDetails)),
+    filmDetails: (body) => requests.post(routes.filmDetails, body),
     uploadposter: (id, Picbody) => requests.post(routes.uploadposter(id), Picbody),
     updatefilmDetails: (body) => requests.post(routes.updatefilmDetails, body),
     listFilmsEndUser: (body) => requests.post(routes.listFilmsEndUser, body),
-    getFilmSessions: (body) => requests.post(routes.getFilmSessions, body)
+    getFilmSessions: (body) => requests.post(routes.getFilmSessions, body),
+    getShowDetails: (body) => requests.post(routes.getShowDetails, body),
 }
 
 const Bookings = {

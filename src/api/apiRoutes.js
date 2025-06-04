@@ -1,12 +1,12 @@
 export default {
-    baseUrl: 'http://localhost:3200/api',
+    baseUrl: 'http://localhost:8181/api',
     adminLogin: '/adminLogin',
     payu: 'https://test.payu.in/_payment',
     
     
     // Films
-    listFIlms: '/listFIlms',
-    filmDetails: (id) => `/filmdetails/${id}`,
+    listFIlms: (pageDetails) => `/listFIlms?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&title=${pageDetails.search}`,
+    filmDetails: `/filmdetails`,
     uploadposter: (filmID) => `/uploadPoster/${filmID}`,
     updatefilmDetails: '/updatefilmDetails',
     listFilmsEndUser: '/listFilmsEndUser',

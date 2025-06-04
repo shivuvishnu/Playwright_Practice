@@ -1,4 +1,3 @@
-import { Link, BrowserRouter as Router, } from "react-router-dom";
 import jioImage from "../../assets/jioworldcenter.png";
 import "./header.css";
 
@@ -8,10 +7,10 @@ function Header() {
         <div className="HeadMainFixed">
             <div className="HeaderDiv">
                 <div className="ImageDiv">
-                    <img src={jioImage}></img>
+                    <img src={jioImage} alt="header"></img>
                 </div>
                 {/* <Router> */}
-                <div className="MenuList">
+                {/* <div className="MenuList">
                     <div className="MenuItem">
                         <Link to="/home">Home</Link>
                     </div>
@@ -23,7 +22,7 @@ function Header() {
                     <div className="MenuItem">
                         <Link to="/admin">Admin</Link>
                     </div>
-                </div>
+                </div> */}
                 {/* </Router> */}
             </div>
         </div>)

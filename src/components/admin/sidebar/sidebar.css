@@ -5,6 +5,7 @@
     height: 100%;
     left: 0;
     position: fixed;
+    padding-top: 20px
 }
 
 .AdminSidebar .MainMenus {
@@ -13,11 +14,31 @@
 }
 
 .AdminSidebar .MainMenus .MainMenuItem {
-    padding: 15px 20px;
+    padding: 8px 0px 8px 12px;
     cursor: pointer;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
 }
 
 .AdminSidebar .MainMenus .MainMenuItem:hover {
+    background-color: #AB8A62;
+    color: white;
+}
+
+.AdminSidebar .MainMenus .MainMenuItem.active {
+    background-color: #AB8A62;
+    color: white;
+}
+
+.AdminActive {
+    width: 3px;
+    height: 24px;
+    border-radius: 8px 0px 0px 8px;
+    background-color: white;
+}
+
+.MenuActive {
     background-color: #d6d1ca;
-    color: black;
 }

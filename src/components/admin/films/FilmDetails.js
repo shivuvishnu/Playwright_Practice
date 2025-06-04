@@ -1,51 +1,134 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router-dom";
-import { Input } from "reactstrap";
+import { Card, CardBody, Input } from "reactstrap";
 import api from "../../../api/api";
 import "./film.css";
+import RightCaret from "../../../assets/right-caret.svg";
+import Moment from "react-moment";
 
 function FilmDetails() {
 
     let { filmID } = useParams();
-    const [Title, setTitle] = useState("");
-    const [poster, setposterPic] = useState();
-    const [localData, setLocalData] = useState(null);
-    const { register, handleSubmit, errors, control, setValue } = useForm({
-        mode: "onChange",
-        reValidateMode: "onChange",
+    const [formState, setFormState] = useState({
+        filmid: "",
+        title: "",
+        rating: "",
+        language: "",
+        description: "",
+        venue: "",
+        eventDuration: "",
+        imageUrl: "",
+        popUpDisclaimer: "",
+        showDisclaimer: "",
+        allSessions: []
     });
+    const [sessionConfig, setSessionConfig] = useState([])
 
     const getFilmDetails = () => {
-        api.films.filmDetails(filmID).then((result) => {
-            if (result.data && result.data.masterData != null) {
-                setValue('filmid', result.data.masterData.ID);
-                setValue('Title', result.data.masterData.Title);
-                setTitle(result.data.masterData.Title);
-                setLocalData(result.data.localData);
-                if (result.data.localData != null) {
-                    setValue('rating', result.data.localData.rating);
-                    setValue('language', result.data.localData.language);
-                    setValue('description', result.data.localData.description);
-                    setValue('Price', result.data.localData.Price);
-                }
-                setposterPic(`http://localhost:3200/images/poster-${filmID}.jpg`)
+        api.films.filmDetails({ filmID }).then((result) => {
+            
+            if (result.data.cmsData === null) {
+                setFormState(prev => ({
+                    ...prev,
+                    "title": result.data.Title,
+                    "filmid": result.data.ID,
+                    "rating": result.data.Rating,
+                    "language": "",
+                    "eventDuration": result.data.RuntTime,
+                    "description": result.data.Synopsis || result.data.SynopsisAlt,
+                    "venue": result.data.screenName,
+                    "imageUrl": "",
+                    "allSessions": result.sessions
+                }));
             }
+            else {
+                setFormState(prev => ({
+                    ...prev,
+                    "title": result.data.cmsData.name,
+                    "filmid": result.data.cmsData.filmid,
+                    "rating": result.data.cmsData.rating,
+                    "language": result.data.cmsData.language,
+                    "eventDuration": result.data.cmsData.RunTime,
+                    "description": result.data.cmsData.description,
+                    "venue": result.data.screenName,
+                    "imageUrl": "",
+                    "popUpDisclaimer": result.data.popUpDisclaimer,
+                    "showDisclaimer": result.data.showDisclaimer,
+                    "allSessions": result.sessions
+                }));
+            }
+
         });
     }
 
-    const saveLocalDetails = (data) => {
+    const onCheckBoxChange = (id, field, checked) => {
+        setSessionConfig(prevConfig => {
+            const index = prevConfig.findIndex(cfg => cfg.id === id);
+            if (index !== -1) {
+                // Update existing config
+                const updatedConfig = [...prevConfig];
+                updatedConfig[index] = {
+                    ...updatedConfig[index],
+                    "seatConfig": {
+                        ...updatedConfig[index].seatConfig,
+                        [field]: checked
+                    }
+                };
+                return updatedConfig;
+            } else {
+                // Add new config
+                return [
+                    ...prevConfig,
+                    {
+                        SessionId: id, "seatConfig": {
+                            [field]: checked
+                        }
+                    }
+                ];
+            }
+        });
+        console.log("SessionConfig", sessionConfig);
+    };
+
+    const getSeatConfigValue = (sessionId, field) => {
+        const config = sessionConfig.find(cfg => cfg.SessionId === sessionId);
+        console.log ("Found Config", config)
+        console.log ("Checking Session Config", config && config.seatConfig && field in config.seatConfig)
+        return config && config.seatConfig && field in config.seatConfig ? config.seatConfig[field] : null;
+    };
+
+    const onChangeHandler = (e) => {
+        const { name, value } = e.target;
+        if (value.length > 200 && (name === "showDisclaimer" || name === "popUpDisclaimer")) {
+            return;
+        }
+        else {
+            setFormState(prev => ({
+                ...prev,
+                [name]: value
+            }));
+        }
+    };
+
+    const saveData = () => {
+        const { filmid, rating, description, language, venue, imageUrl, title, eventDuration } = formState
         let body = {
-            filmid: data.filmid,
-            rating: data.rating,
-            description: data.description,
-            language: data.language,
-            Price: +data.Price
+            filmid,
+            imageUrl,
+            title,
+            rating,
+            description,
+            language,
+            runtime: eventDuration,
+            screenName: venue,
+            sessionSeatConfig: sessionConfig,
         }
         api.films.updatefilmDetails(body).then((res) => {
             console.log(res);
         })
     }
+
     useEffect(() => {
         getFilmDetails();
     }, []);
@@ -54,72 +137,134 @@ function FilmDetails() {
             <div className="core-page-main">
                 <div className="core-page-header">
                     <div className="brd-crums">
-                        <Link to="/admin"><span className="back-path">Admin</span></Link>
-                        <span className="seperator">/</span>
-                        <Link to="/admin/films"><span className="back-path">Films</span></Link>
-                        <span className="seperator">/</span>
-                        <span className="current-path">Film Details - {filmID}</span>
-                    </div>
-                    <div className="header-right-items">
-                        <button type="submit" form="updateFilmData" className="buttonPrimary">Update</button>
+                        <span className="back-path">Admin</span>
+                        <span className="seperator">
+                            <img src={RightCaret} alt="rightCaret" />
+                        </span>
+                        <span className="current-path">Events</span>
+                        <span className="seperator">
+                            <img src={RightCaret} alt="rightCaret" />
+                        </span>
+                        <span className="current-path">Add New Event</span>
                     </div>
                 </div>
                 <div className="core-inner">
-                    <h3 className="page-heading">{Title}</h3>
-                    <div className="page-body">
-                        <form onSubmit={handleSubmit(saveLocalDetails)} id="updateFilmData">
-                            <div className="Film-details">
-                                <div className="FilmPicture">
-                                    <input type="file"
-                                        hidden
-                                        name="posterImage"
-                                        id="posterImage"
-                                        accept={"image/*"}
-                                        onChange={(d) => {
-                                            if (d.target.files.length > 0 && d.target.files[0] != null) {
-                                                const formData = new FormData();
-                                                formData.append("posterImage", d.target.files[0], d.target.files[0]);
-                                                api.films.uploadposter(filmID, formData).then((res) => {
-                                                    console.log(res)
-                                                });
-                                            }
-                                            setposterPic(URL.createObjectURL(d.target.files[0]));
-                                        }}
-                                    />
-                                    <label htmlFor="posterImage">
-                                        {(localData && localData.isImageSet) ? <><img src={poster} /></> : <><img src={poster} /></>}
-                                    </label>
+                    <div className="row row-cols-2 mb-4">
+                        <div className="col border-right">
+                            <div style={{ marginBottom: "20px", fontWeight: 600 }} className="page-heading">Event Details</div>
+                            <div className="row row-cols-2">
+                                <div className="col mb-4">
+                                    <div className="input-labels">Event ID</div>
+                                    <Input disabled value={formState.filmid} id="filmid" name="filmid" className="form-control" onChange={onChangeHandler} />
                                 </div>
-                                <div className="Filminputs">
-                                    <div className="formelement">
-                                        <label>Film Id</label>
-                                        <Input innerRef={register({ required: true })} id="filmid" name="filmid" className="No-input form-control" />
-                                    </div>
-                                    <div className="formelement">
-                                        <label>Name</label>
-                                        <Input className="form-control No-input" innerRef={register({ required: true })} name="Title" id="Title" />
-                                    </div>
-                                    <div className="formelement">
-                                        <label>Description</label>
-                                        <Input className="form-control" innerRef={register({ required: true })} name="description" id="description" />
-                                    </div>
-                                    <div className="formelement">
-                                        <label>Rating</label>
-                                        <Input className="form-control" innerRef={register({ required: true })} name="rating" id="rating" />
-                                    </div>
-                                    <div className="formelement">
-                                        <label>Language</label>
-                                        <Input className="form-control" innerRef={register({ required: true })} name="language" id="language" />
-                                    </div>
-                                    <div className="formelement">
-                                        <label>Price</label>
-                                        <Input type="number" className="form-control" innerRef={register({ required: true })} name="Price" id="Price" />
+                                <div className="col mb-4">
+                                    <div className="input-labels">Title</div>
+                                    <Input value={formState.title} id="title" name="title" className="form-control" onChange={onChangeHandler} />
+                                </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">Venue</div>
+                                    <Input value={formState.venue} id="venue" name="venue" className="form-control" onChange={onChangeHandler} />
+                                </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">Age Limit</div>
+                                    <Input value={formState.rating} id="rating" name="rating" className="form-control" onChange={onChangeHandler} />
+                                </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">Event Duration</div>
+                                    <div className="input-group border rounded d-auto">
+                                        <div className="input-group-append">
+                                            <Input className="form-control border-0" value={formState.eventDuration} onChange={onChangeHandler} id="eventDuration" name="eventDuration" placeholder="00" />
+                                            <span className="input-group-text p-2 bg-white border-0" id="basic-addon1">
+                                                mins
+                                            </span>
+                                        </div>
                                     </div>
                                 </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">Description</div>
+                                    <Input value={formState.description} id="description" name="description" className="form-control" placeholder="Select" onChange={onChangeHandler} />
+                                </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">Event Image URL</div>
+                                    <Input value={formState.imageUrl} id="imageUrl" name="imageUrl" className="form-control" placeholder="Paste URL" onChange={onChangeHandler} />
+                                </div>
                             </div>
-                            <div className="pt-2">
+                            <div className="input-labels mb-3">
+                                Disclaimer
                             </div>
-                        </form>
+                            <div className="input-labels">Pop Box Disclaimer</div>
+                            <Input type="textarea" style={{ fontSize: "14px", resize: "none" }} className="form-control mb-2"
+                                id="popUpDisclaimer" name="popUpDisclaimer" onChange={onChangeHandler} value={formState.popUpDisclaimer}
+                                rows="7"
+                                placeholder="eg: 
+                                -For all ages
+                                -Children under 3 are not permitted
+                                -No photo or video permitted during the show
+                                -Food & beverages are not permitted inside the theatre
+                                -This production uses theatrical haze, flashing lights, & fog
+                                -Doors to the theatre open 30mins" />
+                            <div className="input-limit d-flex justify-content-end mb-3">
+                                {formState?.disclaimer?.length || 0} / 200
+                            </div>
+                            <div className="input-labels">Seat Disclaimer</div>
+                            <Input type="textarea" style={{ fontSize: "14px", resize: "none" }} className="form-control mb-2"
+                                id="showDisclaimer" name="showDisclaimer" onChange={onChangeHandler} value={formState.showDisclaimer}
+                                rows="7"
+                                placeholder="eg: 
+                                    Each guest is required to carry a valid ticket. This exhibit is open for all ages. Children under the age of 13 need to be accompanied by an adult.
+                                    Senior citizens, children under 7 years, and students of Fine Art, Interior Design and Architecture must book their free ticket online to gain entry. Free tickets are valid for Art House exhibition only. Valid ID proof required at entry.
+                                    Art House is wheel chair accessible. Large bags, bag packs, strollers, stationery, food & beverages are not permitted inside the exhibition.
+                                    Visitors are requested to arrive on time as per the timeslot booked. Late entries will only be considered till 10mins after the allotted time." />
+                            <div className="input-limit d-flex justify-content-end mb-3">
+                                {formState?.disclaimer?.length || 0} / 200
+                            </div>
+                        </div>
+                        <div className="col">
+                            <div className="input-labels mb-3">
+                                Set Seat rule
+                            </div>
+                            <div className="row row-cols-1">
+                                {formState.allSessions.map((session, index) => (
+                                    session.sessions.map((eachSession, i) => {
+                                        return (
+                                            <div className="col mb-4">
+                                                <Card className="border-0">
+                                                    <CardBody>
+                                                        <div className="d-flex align-items-center justify-content-between">
+                                                            <div>
+                                                                <div className="show-heading">SHOW</div>
+                                                                <div className="show-time">
+                                                                    <Moment format="hh:mm a, DD MMM YYYY">
+                                                                        {eachSession.startTime}
+                                                                    </Moment>
+                                                                </div>
+                                                            </div>
+                                                            <div>
+                                                                <div className="d-flex align-items-center">
+                                                                    <div className="form-check">
+                                                                        <Input value={getSeatConfigValue(eachSession.sessionId, "bunching") || eachSession.bunching} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "bunching", e.target.checked)} type="checkbox" id="bunching" name="bunching" className="form-check-input" />
+                                                                        <label className="form-check-label checkbox-label" htmlFor="bunching">Bunching</label>
+                                                                    </div>
+                                                                    <div className="form-check ml-3">
+                                                                        <Input value={getSeatConfigValue(eachSession.sessionId, "orphan")} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "orphan", e.target.checked)} type="checkbox" id="orphan" name="orphan" className="form-check-input" />
+                                                                        <label className="form-check-label checkbox-label" htmlFor="orphan">Orphan Seat</label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </CardBody>
+                                                </Card>
+                                            </div>
+                                        )
+                                    })
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+
+                    <div className="d-flex align-items-center justify-content-end mt-3">
+                        <button onClick={saveData} type="submit" form="updateFilmData" className="create-user-btn" style={{ width: "150px" }}>Save</button>
                     </div>
                 </div>
             </div>

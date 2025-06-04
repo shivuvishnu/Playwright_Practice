@@ -2,14 +2,110 @@
     display: flex;
 }
 
-.Film-details .FilmPicture img{
+.Film-details .FilmPicture img {
     width: 350px;
     height: 450px;
 }
+
 .Film-details .Filminputs {
     width: 100%;
 }
+
 .Film-details .formelement {
     margin: 0px 25px;
 }
 
+.export-data-btn, .export-data-btn:hover, .export-data-btn:focus, .btn-secondary:not(:disabled):not(.disabled).active, .btn-secondary:not(:disabled):not(.disabled):active, .show>.btn-secondary.dropdown-toggle {
+    border: none;
+    outline: none;
+    border-radius: 6px;
+    background-color: #C5299B29;
+    color: #C5299B;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.export-data-btn .download-icon {
+    margin-right: 6px;
+}
+
+.create-user-btn .plus-icon {
+    margin-right: 6px;
+}
+
+.filter-header {
+    background-color: #F9F9FC;
+    color: #4B4847;
+    font-weight: 600;
+    font-size: 20px;
+}
+
+.input-labels {
+    font-weight: 500;
+    font-size: 14px;
+    color: #4B4847;
+    margin-bottom: 8px;
+}
+
+.show-heading {
+    font-weight: 600;
+    font-size: 10px;
+    color: #A67D54;
+    margin-bottom: 6px;
+}
+
+.show-time {
+    font-weight: 500;
+    font-size: 14px;
+    color: #4B4847;
+}
+
+.checkbox-label {
+    font-weight: 500;
+    font-size: 14px;
+    color: #4B4847;
+}
+
+.even-row {
+    background-color: #9999990A;
+}
+
+.odd-row {
+    background-color: #FFFFFF;
+}
+
+.rating-filter {
+    font-weight: 600;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.page-limits {
+    color: #999999;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.page-button, .page-button:hover, .page-button:focus {
+    padding: 4px;
+    border-radius: 6px;
+    background-color: #F2F2F8;
+    height: 22px;
+    width: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #C5299B;
+}
+
+.page-button-active {
+    background-color: #C5299B;
+    color: #FFFFFF;
+}
+
+.input-limit {
+    font-size: 10px;
+    color: #999999;
+}
