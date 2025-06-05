@@ -6,6 +6,7 @@ import api from "../../../api/api";
 import "./film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import Moment from "react-moment";
+import ReactSwitch from "react-switch";
 
 function FilmDetails() {
 
@@ -21,6 +22,7 @@ function FilmDetails() {
         imageUrl: "",
         popUpDisclaimer: "",
         seatDisclaimer: "",
+        gdprEnabled: false,
         allSessions: []
     });
     const [sessionConfig, setSessionConfig] = useState([])
@@ -55,7 +57,8 @@ function FilmDetails() {
                     "imageUrl": "",
                     "popUpDisclaimer": result.data.cmsData.popUpDisclaimer,
                     "seatDisclaimer": result.data.cmsData.seatDisclaimer,
-                    "allSessions": result.sessions
+                    "allSessions": result.sessions,
+                    "gdprEnabled": result.data.cmsData.gdprEnabled
                 }));
             }
 
@@ -116,7 +119,7 @@ function FilmDetails() {
 
     const saveData = () => {
         console.log(sessionConfig)
-        const { filmid, rating, description, language, venue, imageUrl, title, eventDuration, seatDisclaimer, popUpDisclaimer } = formState
+        const { filmid, rating, description, language, venue, imageUrl, title, eventDuration, seatDisclaimer, popUpDisclaimer, gdprEnabled } = formState
         // Ensure each sessionConfig has both 'bunching' and 'orphan' keys in seatConfig
         const updatedSessionConfig = sessionConfig.map(cfg => ({
             ...cfg,
@@ -138,6 +141,7 @@ function FilmDetails() {
             seatDisclaimer,
             popUpDisclaimer,
             sessionSeatConfig: updatedSessionConfig,
+            gdprEnabled
         }
         api.films.updatefilmDetails(body).then((res) => {
             console.log(res);
@@ -203,6 +207,15 @@ function FilmDetails() {
                                 <div className="col mb-4">
                                     <div className="input-labels">Event Image URL</div>
                                     <Input value={formState.imageUrl} id="imageUrl" name="imageUrl" className="form-control" placeholder="Paste URL" onChange={onChangeHandler} />
+                                </div>
+                                <div className="col mb-4">
+                                    <div className="input-labels">GDPR Activated</div>
+                                    <div >
+                                        <ReactSwitch onColor="#C5299B" onChange={checked => setFormState(prev => ({
+                                            ...prev,
+                                            gdprEnabled: checked
+                                        }))} checked={formState.gdprEnabled || false} />
+                                    </div>
                                 </div>
                             </div>
                             <div className="input-labels mb-3">
