@@ -109,3 +109,37 @@
     font-size: 10px;
     color: #999999;
 }
+
+.rating-tag {
+    padding: 4px 6px;
+    background-color: #FDF2E980;
+    color: #A67D54;
+    font-weight: 500;
+    font-size: 10px;
+    width: max-content;
+    border-radius: 41px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 6px;
+}
+
+.accordion-btn {
+    background-color: white;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.selected-options {
+    color: #7E8794;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.clear {
+    text-decoration: underline;
+    color: #4B4847;
+    font-size: 12px;
+    cursor: pointer;
+}

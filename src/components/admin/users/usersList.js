@@ -10,7 +10,11 @@ import Edit from "../../../assets/edit.svg";
 import Delete from "../../../assets/delete.svg";
 import LeftCaret from "../../../assets/left-caret.svg";
 import RightCaretPink from "../../../assets/right-caret-pink.svg";
+import ZA from "../../../assets/z-a.svg";
+import AZ from "../../../assets/a-z.svg";
 import { Button, Input } from "reactstrap";
+import CrossIcon from "../../../assets/cross.svg";
+import Arrow from "../../../assets/arrow.svg";
 
 function UsersList() {
     const [usersList, SetUsers] = useState([]);
@@ -18,14 +22,20 @@ function UsersList() {
     const [userMetaData, setUserMetaData] = useState(null)
     const [aToZ, setAToZ] = useState(false);
     const [searchText, setSearchText] = useState("");
-    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "" })
+    const [fromDate, setFromDate] = useState("");
+    const [toDate, setToDate] = useState("");
+    const [selectedCountry, setSelectedCountry] = useState([]);
+    const [allCountries, setAllCountries] = useState([]);
+    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "", countries: "" })
 
     const getUsers = () => {
-        api.users.listUsers().then((result) => {
-            if (result.data && result.data.length > 0) {
+        api.users.listUsers(pageDetails).then((result) => {
+            if (result.data) {
                 const { data = [] } = result;
                 SetUsers(data);
                 setUserMetaData(result.pagination);
+                const countries = data.map(user => user.country).filter(Boolean);
+                setAllCountries(Array.from(new Set([...allCountries, ...countries])));
             }
         })
     }
@@ -118,37 +128,42 @@ function UsersList() {
                 </div>
                 <div className="core-inner">
                     <div className="page-filters">
-                        <div style={{ maxWidth: "275px" }} className="input-group border rounded">
+                        <div style={{ maxWidth: "275px" }} className="input-group border rounded-lg">
                             <div className="input-group-prepend">
                                 <span className="input-group-text p-2 bg-white border-0" id="basic-addon1">
                                     <img src={SearchIcon} alt="searchIcon" />
                                 </span>
                             </div>
-                            <input value={searchText} onChange={(e) => setSearchText(e.target.value)} type="text" className="form-control border-0 px-1" placeholder="Search here..." />
+                            <input value={searchText} onChange={(e) => { setSearchText(e.target.value); setPageDetails(prev => ({ ...prev, search: e.target.value })); }} type="text" className="form-control border-0 px-1" placeholder="Search here..." />
                         </div>
                         <div className="d-flex align-items-center">
                             <div>
-                                <div className="d-flex align-items-center">
-                                    <Input style={{ minWidth: 120 }} type="select">
-                                        <option value=""> Pasts 7 days</option>
-                                        <option value="premiere">Past 14 days</option>
-                                        <option value="screening">Past 21 days</option>
-                                        <option value="festival">Past 1 month</option>
-                                    </Input>
+                                {/* <div className="d-flex align-items-center bg-white border-custom rounded-lg">
+
                                     <Input
                                         type="date"
-                                        className="form-control"
+                                        className="form-control border-0"
                                         style={{ maxWidth: 175 }}
                                         placeholder="Start Date"
+                                        value={fromDate}
+                                        onChange={(e) => {
+                                            setFromDate(e.target.value);
+                                        }}
+                                        min={new Date().toISOString().split("T")[0]}
                                     />
                                     <span className="mx-2">to</span>
                                     <input
                                         type="date"
-                                        className="form-control"
+                                        className="form-control border-0"
                                         style={{ maxWidth: 175 }}
                                         placeholder="End Date"
+                                        value={toDate}
+                                        onChange={(e) => {
+                                            setToDate(e.target.value);
+                                        }}
+                                        min={new Date().toISOString().split("T")[0]}
                                     />
-                                </div>
+                                </div> */}
                             </div>
                             <div className="ml-3">
                                 <button
@@ -169,16 +184,99 @@ function UsersList() {
                                                 top: 0,
                                                 right: 0,
                                                 width: "300px",
-                                                height: "160%",
+                                                height: "100%",
                                                 background: "#fff",
                                                 boxShadow: "-2px 0 8px rgba(0,0,0,0.1)",
                                                 zIndex: 1000,
                                                 transition: "transform 0.3s ease-in-out",
-                                                transform: "translateX(0)"
+                                                transform: "translateX(0)",
+                                                display: "flex",
+                                                flexDirection: "column",
+                                                justifyContent: "space-between"
                                             }}
                                         >
-                                            <div className="p-3 filter-header">
-                                                Filters (1)
+                                            <div>
+                                                <div className="p-3 filter-header">
+                                                    Filters (1)
+                                                </div>
+                                                <div className="p-3 rating-filter border-bottom">
+                                                    {selectedCountry.length > 0 && (<div className="rating-filter">Country</div>)}
+                                                    <div className="d-flex align-items-center mb-2 flex-wrap">
+                                                        {selectedCountry.map((rating, index) => (
+                                                            <div key={index} className="rating-tag mb-2">
+                                                                {rating} <img onClick={() => setSelectedCountry(selectedCountry.filter(r => r !== rating))} style={{ cursor: "pointer" }} src={CrossIcon} alt="crossIcon" />
+                                                            </div>
+                                                        ))}
+                                                    </div>
+
+
+                                                </div>
+                                                <div className="accordion" id="filterAccordion">
+                                                    <div className="card border-0">
+                                                        <div className="card-header p-0 border-0" id="headingRating">
+                                                            <button
+                                                                className="btn w-100 d-flex justify-content-between align-items-center accordion-btn"
+                                                                type="button"
+                                                                data-toggle="collapse"
+                                                                data-target="#collapseRating"
+                                                                aria-expanded="true"
+                                                                aria-controls="collapseRating"
+                                                                style={{ textDecoration: "none", color: "#333", padding: "12px 16px" }}
+                                                            >
+                                                                Rating
+                                                                <div className="selected-options">
+                                                                    ({selectedCountry.length})
+                                                                    <img src={Arrow} alt="Arrow" className="ml-2" />
+                                                                </div>
+                                                            </button>
+                                                        </div>
+                                                        <div
+                                                            id="collapseRating"
+                                                            className="collapse show"
+                                                            aria-labelledby="headingRating"
+                                                            data-parent="#filterAccordion"
+                                                        >
+                                                            <div className="card-body">
+                                                                <div className="row row-cols-2">
+                                                                    {allCountries.map((country, index) => (
+                                                                        <div className="col" key={index}>
+                                                                            <div className="form-check">
+                                                                                <input
+                                                                                    checked={selectedCountry.includes(country)}
+                                                                                    className="form-check-input"
+                                                                                    type="checkbox"
+                                                                                    id={`country-${country}`}
+                                                                                    onChange={() => {
+                                                                                        if (selectedCountry.includes(country)) {
+                                                                                            setSelectedCountry(selectedCountry.filter(r => r !== country));
+                                                                                        } else {
+                                                                                            setSelectedCountry([...selectedCountry, country]);
+                                                                                        }
+                                                                                    }}
+                                                                                />
+                                                                                <label className="form-check-label" htmlFor={`country-${country}`}>
+                                                                                    {country}
+                                                                                </label>
+                                                                            </div>
+                                                                        </div>
+                                                                    ))}
+                                                                </div>
+                                                                <div onClick={() => setSelectedCountry([])} className="clear">
+                                                                    Clear
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="filter-header p-3 d-flex justify-content-end">
+                                                <Button className="create-user-btn w-50" onClick={() => {
+                                                    setPageDetails(prev => ({ ...prev, countries: selectedCountry.join(","), page: 1 }));
+                                                    console.log (pageDetails, selectedCountry);
+                                                    setShowFilter(false);
+                                                }}>
+                                                    Apply Filters
+                                                </Button>
                                             </div>
                                         </div>
                                     </div>
@@ -190,11 +288,21 @@ function UsersList() {
                         <table className="w-100">
                             <thead className="text-white font-normal" style={{ backgroundColor: "#A67D54" }}>
                                 <tr>
-                                    <th className="px-3 py-2">User ID</th>
-                                    <th className="px-3 py-2">User Name</th>
-                                    <th className="px-3 py-2">Email</th>
-                                    <th className="px-3 py-2">Phone number</th>
-                                    <th className="px-3 py-2 text-center">Action</th>
+                                    <th style={{ width: "300px" }} className="px-3 py-2">User ID</th>
+                                    <th className="px-3 py-2">User Name
+                                        {aToZ ?
+                                            <img src={AZ} alt="sort" className="ml-2" style={{ cursor: "pointer" }} onClick={() => {
+                                                setPageDetails(prev => ({ ...prev, sortField: "name", sort: "asc" }));
+                                                setAToZ(false)
+                                            }} /> :
+                                            <img src={ZA} alt="sort" className="ml-2" style={{ cursor: "pointer" }} onClick={() => {
+                                                setPageDetails(prev => ({ ...prev, sortField: "name", sort: "desc" }));
+                                                setAToZ(true)
+                                            }} />}
+                                    </th>
+                                    <th style={{ width: "300px" }} className="px-3 py-2">Email</th>
+                                    <th style={{ width: "200px" }} className="px-3 py-2">Phone number</th>
+                                    <th style={{ width: "150px" }} className="px-3 py-2 text-center">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -231,63 +339,79 @@ function UsersList() {
                                                     <option value={25}>25</option>
                                                     <option value={50}>50</option>
                                                 </select>
-                                                <span className="ml-2 page-limits">{(userMetaData?.currentPage - 1) * pageDetails.limit + 1}-{userMetaData?.currentPage * pageDetails.limit} of {userMetaData?.totalUsers}</span>
+                                                <span className="ml-2 page-limits">
+                                                    {userMetaData
+                                                        ? `${(userMetaData.currentPage - 1) * pageDetails.limit + 1}-${Math.min(userMetaData.currentPage * pageDetails.limit, userMetaData.totalUsers)} of ${userMetaData.totalUsers}`
+                                                        : ""}
+                                                </span>
                                             </div>
                                             {/* Pagination buttons with numbers */}
                                             <div>
                                                 {(() => {
                                                     const pages = [];
+                                                    const totalPages = userMetaData?.totalPages || 1;
+                                                    const currentPage = userMetaData?.currentPage || 1;
 
-                                                    // Always show first 2 pages
-                                                    pages.push(1);
-                                                    if (userMetaData?.totalPages > 1) pages.push(2);
+                                                    const firstPage = 1;
+                                                    const lastPage = totalPages;
 
-                                                    // Show ... if needed
-                                                    if (userMetaData?.currentPage > 4) pages.push("...");
+                                                    let start = Math.max(currentPage - 1, 2); // after firstPage
+                                                    let end = Math.min(currentPage + 1, totalPages - 1); // before lastPage
 
-                                                    // Show currentPage-1, currentPage, currentPage+1 if in range
-                                                    for (let i = userMetaData?.currentPage - 1; i <= userMetaData?.currentPage + 1; i++) {
-                                                        if (i > 2 && i < userMetaData?.totalPages - 1) {
-                                                            pages.push(i);
-                                                        }
+                                                    // Edge correction for first/last pages
+                                                    if (currentPage <= 3) {
+                                                        start = 2;
+                                                        end = Math.min(4, totalPages - 1);
+                                                    } else if (currentPage >= totalPages - 2) {
+                                                        start = Math.max(totalPages - 3, 2);
+                                                        end = totalPages - 1;
                                                     }
 
-                                                    // Show ... if needed
-                                                    if (userMetaData?.currentPage < userMetaData?.totalPages - 3) pages.push("...");
+                                                    // Always show first page
+                                                    pages.push(firstPage);
 
-                                                    // Always show last 2 pages
-                                                    if (userMetaData?.totalPages > 3) pages.push(userMetaData?.totalPages - 1);
-                                                    if (userMetaData?.totalPages > 2) pages.push(userMetaData?.totalPages);
+                                                    // Ellipsis if needed
+                                                    if (start > 2) pages.push("...");
 
-                                                    // Remove duplicates and sort
-                                                    const uniquePages = [...new Set(pages)].filter(p => p >= 1 && p <= userMetaData?.totalPages);
+                                                    // Middle pages
+                                                    for (let i = start; i <= end; i++) {
+                                                        if (i !== firstPage && i !== lastPage) pages.push(i);
+                                                    }
+
+                                                    // Ellipsis if needed
+                                                    if (end < totalPages - 1) pages.push("...");
+
+                                                    // Always show last page (if >1)
+                                                    if (lastPage !== firstPage) pages.push(lastPage);
 
                                                     return (
                                                         <div className="d-inline-flex align-items-center">
                                                             <button
                                                                 className="btn mr-2 page-button"
-                                                                disabled={userMetaData?.currentPage === 1}
+                                                                disabled={currentPage === 1}
                                                                 onClick={() => setPageDetails(prev => ({ ...prev, page: prev.page - 1 }))}
                                                             >
                                                                 <img src={LeftCaret} alt="left" />
                                                             </button>
-                                                            {uniquePages.map((p, idx) =>
+
+                                                            {pages.map((p, idx) =>
                                                                 p === "..." ? (
-                                                                    <span key={idx} className="mx-1">...</span>
+                                                                    <span key={`dots-${idx}`} className="mx-1">...</span>
                                                                 ) : (
                                                                     <button
-                                                                        key={p}
-                                                                        className={`btn page-button mx-1 ${userMetaData?.currentPage === p ? "page-button-active" : ""}`}
+                                                                        key={`page-${p}`}
+                                                                        className={`btn page-button mx-1 ${currentPage === p ? "page-button-active" : ""}`}
                                                                         onClick={() => setPageDetails(prev => ({ ...prev, page: p }))}
-                                                                        disabled={userMetaData?.currentPage === p}
+                                                                        disabled={currentPage === p}
                                                                     >
                                                                         {p}
                                                                     </button>
                                                                 )
                                                             )}
+
                                                             <button
                                                                 className="btn ml-2 page-button"
-                                                                disabled={userMetaData?.currentPage === userMetaData?.totalPages}
+                                                                disabled={currentPage === totalPages}
                                                                 onClick={() => setPageDetails(prev => ({ ...prev, page: prev.page + 1 }))}
                                                             >
                                                                 <img src={RightCaretPink} alt="right" />

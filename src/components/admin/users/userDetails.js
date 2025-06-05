@@ -1,19 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import api from '../../../api/api';
-import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router-dom";
 import { Input } from "reactstrap";
 import { history } from "../../../../src/index";
 import "./../films/film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import UploadPicture from "../../../assets/uploadPicture.png";
+import Upload from "../../../assets/upload.svg";
 
 function UserDetails() {
     let { userId } = useParams();
-    const { register, handleSubmit, setValue } = useForm();
-    const [userProfile, setProfilePic] = useState();
+    const [userProfile, setProfilePic] = useState("");
     const [imageData, saveFormData] = useState();
-    const [formState, setFormState] = useState({name: "", email: "", phoneNo: "", gender: "", address: "", password: ""});
+    const [formState, setFormState] = useState({ name: "", email: "", phoneNo: "", gender: "", address: "", password: "" });
+    const fileInputRef = useRef(null);
 
     const getUserDetails = (userId) => {
         console.log("----dddd----", userId);
@@ -32,16 +32,17 @@ function UserDetails() {
         })
     }
 
-    const saveUserDetails = (data) => {
+    const saveUserDetails = () => {
+        const {name, email, gender, phoneNo, address, password} = formState;
         if (userId) {
             let body = {
-                name: data.name,
-                email: data.email,
-                gender: data.gender,
-                country: data.country,
-                phoneNo: data.phoneNo,
-                address: data.address,
-                password: data.password,
+                name: name,
+                email: email,
+                gender: gender,
+                country: "India",
+                phoneNo: phoneNo,
+                address: address,
+                password: password,
                 userId: userId
             }
             api.users.updateUser(body).then((res) => {
@@ -53,13 +54,13 @@ function UserDetails() {
 
         } else {
             let body = {
-                name: data.name,
-                email: data.email,
-                gender: data.gender,
-                country: data.country,
-                phoneNo: data.phoneNo,
-                address: data.address,
-                password: data.password
+                name: name,
+                email: email,
+                gender: gender,
+                country: 'India',
+                phoneNo: phoneNo,
+                address: address,
+                password: password
             }
             api.users.createUser(body).then((res) => {
                 if (res.statusCode == 200) {
@@ -82,6 +83,10 @@ function UserDetails() {
             saveFormData(formData);
         }
     }
+
+    const handleClick = () => {
+        fileInputRef.current.click();
+    };
 
     const onChangeHandler = (e) => {
         const { name, value } = e.target;
@@ -117,12 +122,32 @@ function UserDetails() {
                     <div style={{ marginBottom: "20px", fontWeight: 600 }} className="page-heading">User Details</div>
                     <div className='d-flex'>
                         <div>
+                            <input
+                                type="file"
+                                ref={fileInputRef}
+                                accept="image/*"
+                                style={{ display: 'none' }}
+                                onChange={(e) => {
+                                    const file = e.target.files[0];
+                                    if (file) {
+                                        const formData = new FormData();
+                                        formData.append("profileImage", file, file.name);
+                                        uploadProfile(userId, formData);
+                                        setProfilePic(URL.createObjectURL(file));
+                                    }
+                                }}
+                            />
                             <div className="col mb-4">
-                                <div className="input-labels">Email ID</div>
-                                <div className='d-flex flex-column justify-content-center align-items-center' style={{
-                                    backgroundColor: "#FFFFFF", padding: "10px", borderRadius: "4px", width: "400px", height: "400px"
+                                <div className="input-labels">User Photo</div>
+                                <div onClick={handleClick} className='d-flex flex-column justify-content-center align-items-center' style={{
+                                    backgroundColor: "#FFFFFF", padding: "10px", borderRadius: "8px",
+                                    border: "1px dashed #E0E2E7", width: "400px", height: "400px", cursor: "pointer"
                                 }}>
-                                    <img src={UploadPicture} style={{ width: "150px" }} alt='profile' />
+                                    <img src={UploadPicture} style={{ width: "150px", marginBottom: "24px" }} alt='profile' />
+                                    <div className='upload-btn'>
+                                        <img src={Upload} alt="Upload" className='mr-2' />
+                                        Upload Photo
+                                    </div>
                                     <div className='image-note'>
                                         JPEG or PNG, Max size 100 kb
                                     </div>
@@ -157,7 +182,7 @@ function UserDetails() {
                                 </div>
                                 <div className="col mb-4">
                                     <div className="input-labels">Password</div>
-                                    <Input onChange={onChangeHandler} value={formState.password} id="password" name="password" className="form-control" placeholder="Enter password" type="password"/>
+                                    <Input onChange={onChangeHandler} value={formState.password} id="password" name="password" className="form-control" placeholder="Enter password" type="password" />
                                 </div>
                             </div>
                             <div className='mt-3 d-flex justify-content-end'>

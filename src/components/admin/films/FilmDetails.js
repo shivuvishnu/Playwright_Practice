@@ -20,14 +20,14 @@ function FilmDetails() {
         eventDuration: "",
         imageUrl: "",
         popUpDisclaimer: "",
-        showDisclaimer: "",
+        seatDisclaimer: "",
         allSessions: []
     });
     const [sessionConfig, setSessionConfig] = useState([])
 
     const getFilmDetails = () => {
         api.films.filmDetails({ filmID }).then((result) => {
-            
+
             if (result.data.cmsData === null) {
                 setFormState(prev => ({
                     ...prev,
@@ -35,7 +35,7 @@ function FilmDetails() {
                     "filmid": result.data.ID,
                     "rating": result.data.Rating,
                     "language": "",
-                    "eventDuration": result.data.RuntTime,
+                    "eventDuration": result.data.RunTime,
                     "description": result.data.Synopsis || result.data.SynopsisAlt,
                     "venue": result.data.screenName,
                     "imageUrl": "",
@@ -51,10 +51,10 @@ function FilmDetails() {
                     "language": result.data.cmsData.language,
                     "eventDuration": result.data.cmsData.RunTime,
                     "description": result.data.cmsData.description,
-                    "venue": result.data.screenName,
+                    "venue": result.data.cmsData.screenName,
                     "imageUrl": "",
-                    "popUpDisclaimer": result.data.popUpDisclaimer,
-                    "showDisclaimer": result.data.showDisclaimer,
+                    "popUpDisclaimer": result.data.cmsData.popUpDisclaimer,
+                    "seatDisclaimer": result.data.cmsData.seatDisclaimer,
                     "allSessions": result.sessions
                 }));
             }
@@ -64,10 +64,12 @@ function FilmDetails() {
 
     const onCheckBoxChange = (id, field, checked) => {
         setSessionConfig(prevConfig => {
-            const index = prevConfig.findIndex(cfg => cfg.id === id);
+            const index = prevConfig.findIndex(cfg => cfg.SessionId === id);
+            console.log("Index of Session Config", index)
             if (index !== -1) {
                 // Update existing config
                 const updatedConfig = [...prevConfig];
+                console.log("Updating Session Config", updatedConfig[index])
                 updatedConfig[index] = {
                     ...updatedConfig[index],
                     "seatConfig": {
@@ -75,6 +77,7 @@ function FilmDetails() {
                         [field]: checked
                     }
                 };
+                console.log("Updated Session Config", updatedConfig[index])
                 return updatedConfig;
             } else {
                 // Add new config
@@ -93,14 +96,14 @@ function FilmDetails() {
 
     const getSeatConfigValue = (sessionId, field) => {
         const config = sessionConfig.find(cfg => cfg.SessionId === sessionId);
-        console.log ("Found Config", config)
-        console.log ("Checking Session Config", config && config.seatConfig && field in config.seatConfig)
+        console.log("Found Config", config)
+        console.log("Checking Session Config", config?.seatConfig && field in config?.seatConfig)
         return config && config.seatConfig && field in config.seatConfig ? config.seatConfig[field] : null;
     };
 
     const onChangeHandler = (e) => {
         const { name, value } = e.target;
-        if (value.length > 200 && (name === "showDisclaimer" || name === "popUpDisclaimer")) {
+        if (value.length > 200 && (name === "seatDisclaimer" || name === "popUpDisclaimer")) {
             return;
         }
         else {
@@ -112,7 +115,17 @@ function FilmDetails() {
     };
 
     const saveData = () => {
-        const { filmid, rating, description, language, venue, imageUrl, title, eventDuration } = formState
+        console.log(sessionConfig)
+        const { filmid, rating, description, language, venue, imageUrl, title, eventDuration, seatDisclaimer, popUpDisclaimer } = formState
+        // Ensure each sessionConfig has both 'bunching' and 'orphan' keys in seatConfig
+        const updatedSessionConfig = sessionConfig.map(cfg => ({
+            ...cfg,
+            seatConfig: {
+                bunching: cfg.seatConfig?.bunching ?? false,
+                orphan: cfg.seatConfig?.orphan ?? false
+            }
+        }));
+
         let body = {
             filmid,
             imageUrl,
@@ -122,10 +135,13 @@ function FilmDetails() {
             language,
             runtime: eventDuration,
             screenName: venue,
-            sessionSeatConfig: sessionConfig,
+            seatDisclaimer,
+            popUpDisclaimer,
+            sessionSeatConfig: updatedSessionConfig,
         }
         api.films.updatefilmDetails(body).then((res) => {
             console.log(res);
+            window.location.href = "/admin/films";
         })
     }
 
@@ -171,7 +187,7 @@ function FilmDetails() {
                                 </div>
                                 <div className="col mb-4">
                                     <div className="input-labels">Event Duration</div>
-                                    <div className="input-group border rounded d-auto">
+                                    <div className="input-group border rounded d-auto bg-white">
                                         <div className="input-group-append">
                                             <Input className="form-control border-0" value={formState.eventDuration} onChange={onChangeHandler} id="eventDuration" name="eventDuration" placeholder="00" />
                                             <span className="input-group-text p-2 bg-white border-0" id="basic-addon1">
@@ -208,7 +224,7 @@ function FilmDetails() {
                             </div>
                             <div className="input-labels">Seat Disclaimer</div>
                             <Input type="textarea" style={{ fontSize: "14px", resize: "none" }} className="form-control mb-2"
-                                id="showDisclaimer" name="showDisclaimer" onChange={onChangeHandler} value={formState.showDisclaimer}
+                                id="seatDisclaimer" name="seatDisclaimer" onChange={onChangeHandler} value={formState.seatDisclaimer}
                                 rows="7"
                                 placeholder="eg: 
                                     Each guest is required to carry a valid ticket. This exhibit is open for all ages. Children under the age of 13 need to be accompanied by an adult.
@@ -242,11 +258,11 @@ function FilmDetails() {
                                                             <div>
                                                                 <div className="d-flex align-items-center">
                                                                     <div className="form-check">
-                                                                        <Input value={getSeatConfigValue(eachSession.sessionId, "bunching") || eachSession.bunching} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "bunching", e.target.checked)} type="checkbox" id="bunching" name="bunching" className="form-check-input" />
+                                                                        <Input checked={getSeatConfigValue(eachSession.sessionId, "bunching") ? getSeatConfigValue(eachSession.sessionId, "bunching") : eachSession.bunching} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "bunching", e.target.checked)} type="checkbox" id="bunching" name="bunching" className="form-check-input" />
                                                                         <label className="form-check-label checkbox-label" htmlFor="bunching">Bunching</label>
                                                                     </div>
                                                                     <div className="form-check ml-3">
-                                                                        <Input value={getSeatConfigValue(eachSession.sessionId, "orphan")} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "orphan", e.target.checked)} type="checkbox" id="orphan" name="orphan" className="form-check-input" />
+                                                                        <Input checked={getSeatConfigValue(eachSession.sessionId, "orphan") ? getSeatConfigValue(eachSession.sessionId, "orphan") : eachSession.orphan} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "orphan", e.target.checked)} type="checkbox" id="orphan" name="orphan" className="form-check-input" />
                                                                         <label className="form-check-label checkbox-label" htmlFor="orphan">Orphan Seat</label>
                                                                     </div>
                                                                 </div>

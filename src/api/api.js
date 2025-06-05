@@ -43,7 +43,7 @@ const requests = {
 
 const users = {
     adminLogin: (body) => requests.post(routes.adminLogin, body),
-    listUsers: () => requests.get(routes.listUsers),
+    listUsers: (pageDetails) => requests.get(routes.listUsers(pageDetails)),
     createUser: (body) => requests.post(routes.createUser, body),
     userDetails: (userId) => requests.post(routes.userDetails(userId)),
     updateUser: (body) => requests.post(routes.updateUser, body),

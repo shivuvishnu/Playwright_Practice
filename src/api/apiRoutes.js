@@ -5,7 +5,7 @@ export default {
     
     
     // Films
-    listFIlms: (pageDetails) => `/listFIlms?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&title=${pageDetails.search}`,
+    listFIlms: (pageDetails) => `/listFIlms?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&title=${pageDetails.search}&rating=${pageDetails.ratings}`,
     filmDetails: `/filmdetails`,
     uploadposter: (filmID) => `/uploadPoster/${filmID}`,
     updatefilmDetails: '/updatefilmDetails',
@@ -21,7 +21,7 @@ export default {
     procedeAddSeats: '/procedeAddSeats',
 
     // Users    
-    listUsers: '/listUsers',
+    listUsers: (pageDetails) => `/listUsers?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&search=${pageDetails.search}`,
     createUser: '/createUser',
     userDetails: (userId) => `/userDetails/${userId}`,
     deleteUser: (userId) => `/deleteUser/${userId}`,

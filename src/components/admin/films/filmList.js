@@ -14,6 +14,8 @@ import STB from "../../../assets/s-tb.svg";
 import SBT from "../../../assets/s-bt.svg";
 import ZA from "../../../assets/z-a.svg";
 import AZ from "../../../assets/a-z.svg";
+import CrossIcon from "../../../assets/cross.svg";
+import Arrow from "../../../assets/arrow.svg";
 import { Button, Input } from "reactstrap";
 
 function FilmList() {
@@ -24,13 +26,17 @@ function FilmList() {
     const [fromDate, setFromDate] = useState("");
     const [toDate, setToDate] = useState("");
     const [searchText, setSearchText] = useState("");
-    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "" })
+    const [allRatings, setAllRatings] = useState([]);
+    const [selectedRating, setSelectedRating] = useState([]);
+    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "", ratings: "" })
     const getFilms = () => {
         api.films.listFIlms(pageDetails).then((result) => {
             if (result.data) {
                 const { data = [] } = result;
                 SetFilms(data);
                 setMetaData(result.pagination);
+                const ratings = data.map(film => film.Rating).filter(Boolean);
+                setAllRatings(Array.from(new Set([...allRatings, ...ratings])));
             }
         })
     }
@@ -173,83 +179,99 @@ function FilmList() {
                                                 top: 0,
                                                 right: 0,
                                                 width: "300px",
-                                                height: "160%",
+                                                height: "100%",
                                                 background: "#fff",
                                                 boxShadow: "-2px 0 8px rgba(0,0,0,0.1)",
                                                 zIndex: 1000,
                                                 transition: "transform 0.3s ease-in-out",
-                                                transform: "translateX(0)"
+                                                transform: "translateX(0)",
+                                                display: "flex",
+                                                flexDirection: "column",
+                                                justifyContent: "space-between"
                                             }}
                                         >
-                                            <div className="p-3 filter-header">
-                                                Filters (1)
-                                            </div>
-                                            <div className="p-3 rating-filter border-bottom">
-                                                <div className="rating-filter">Rating</div>
-                                                <div></div>
-                                            </div>
-                                            <div className="accordion" id="filterAccordion">
-                                                <div className="card">
-                                                    <div className="card-header p-0" id="headingRating">
-                                                        <button
-                                                            className="btn btn-link w-100 text-left"
-                                                            type="button"
-                                                            data-toggle="collapse"
-                                                            data-target="#collapseRating"
-                                                            aria-expanded="true"
-                                                            aria-controls="collapseRating"
-                                                            style={{ textDecoration: "none", color: "#333", padding: "12px 16px" }}
-                                                        >
-                                                            Rating
-                                                        </button>
+                                            <div>
+                                                <div className="p-3 filter-header">
+                                                    Filters (1)
+                                                </div>
+                                                <div className="p-3 rating-filter border-bottom">
+                                                    {selectedRating.length > 0 && (<div className="rating-filter">Rating</div>)}
+                                                    <div className="d-flex align-items-center mb-2 flex-wrap">
+                                                        {selectedRating.map((rating, index) => (
+                                                            <div key={index} className="rating-tag mb-2">
+                                                                {rating} <img onClick={() => setSelectedRating(selectedRating.filter(r => r !== rating))} style={{ cursor: "pointer" }} src={CrossIcon} alt="crossIcon" />
+                                                            </div>
+                                                        ))}
                                                     </div>
-                                                    <div
-                                                        id="collapseRating"
-                                                        className="collapse show"
-                                                        aria-labelledby="headingRating"
-                                                        data-parent="#filterAccordion"
-                                                    >
-                                                        <div className="card-body">
-                                                            <div className="row row-cols-2">
-                                                                <div className="col">
-                                                                    <div className="form-check">
-                                                                        <input className="form-check-input" type="checkbox" id="ratingG" />
-                                                                        <label className="form-check-label" htmlFor="ratingG">
-                                                                            All Ages
-                                                                        </label>
-                                                                    </div>
+
+
+                                                </div>
+                                                <div className="accordion" id="filterAccordion">
+                                                    <div className="card border-0">
+                                                        <div className="card-header p-0 border-0" id="headingRating">
+                                                            <button
+                                                                className="btn w-100 d-flex justify-content-between align-items-center accordion-btn"
+                                                                type="button"
+                                                                data-toggle="collapse"
+                                                                data-target="#collapseRating"
+                                                                aria-expanded="true"
+                                                                aria-controls="collapseRating"
+                                                                style={{ textDecoration: "none", color: "#333", padding: "12px 16px" }}
+                                                            >
+                                                                Rating
+                                                                <div className="selected-options">
+                                                                    ({selectedRating.length})
+                                                                    <img src={Arrow} alt="Arrow" className="ml-2" />
                                                                 </div>
-                                                                <div className="col">
-                                                                    <div className="form-check">
-                                                                        <input className="form-check-input" type="checkbox" id="ratingG" />
-                                                                        <label className="form-check-label" htmlFor="ratingG">
-                                                                            1+ age
-                                                                        </label>
-                                                                    </div>
+                                                            </button>
+                                                        </div>
+                                                        <div
+                                                            id="collapseRating"
+                                                            className="collapse show"
+                                                            aria-labelledby="headingRating"
+                                                            data-parent="#filterAccordion"
+                                                        >
+                                                            <div className="card-body">
+                                                                <div className="row row-cols-2">
+                                                                    {allRatings.map((rating, index) => (
+                                                                        <div className="col" key={index}>
+                                                                            <div className="form-check">
+                                                                                <input
+                                                                                    checked={selectedRating.includes(rating)}
+                                                                                    className="form-check-input"
+                                                                                    type="checkbox"
+                                                                                    id={`rating-${rating}`}
+                                                                                    onChange={() => {
+                                                                                        if (selectedRating.includes(rating)) {
+                                                                                            setSelectedRating(selectedRating.filter(r => r !== rating));
+                                                                                        } else {
+                                                                                            setSelectedRating([...selectedRating, rating]);
+                                                                                        }
+                                                                                    }}
+                                                                                />
+                                                                                <label className="form-check-label" htmlFor={`rating-${rating}`}>
+                                                                                    {rating}
+                                                                                </label>
+                                                                            </div>
+                                                                        </div>
+                                                                    ))}
                                                                 </div>
-                                                                <div className="col">
-                                                                    <div className="form-check">
-                                                                        <input className="form-check-input" type="checkbox" id="ratingG" />
-                                                                        <label className="form-check-label" htmlFor="ratingG">
-                                                                            8+ Age
-                                                                        </label>
-                                                                    </div>
-                                                                </div>
-                                                                <div className="col">
-                                                                    <div className="form-check">
-                                                                        <input className="form-check-input" type="checkbox" id="ratingG" />
-                                                                        <label className="form-check-label" htmlFor="ratingG">
-                                                                            G
-                                                                        </label>
-                                                                    </div>
+                                                                <div onClick={() => setSelectedRating([])} className="clear">
+                                                                    Clear
                                                                 </div>
                                                             </div>
-                                                            <a style={{ textDecoration: "underline" }} href="#">
-                                                                Clear
-                                                            </a>
                                                         </div>
                                                     </div>
                                                 </div>
+                                            </div>
+                                            <div className="filter-header p-3 d-flex justify-content-end">
+                                                <Button className="create-user-btn w-50" onClick={() => {
+                                                    setPageDetails(prev => ({ ...prev, ratings: selectedRating.join(","), page: 1 }));
+                                                    console.log (pageDetails, selectedRating);
+                                                    setShowFilter(false);
+                                                }}>
+                                                    Apply Filters
+                                                </Button>
                                             </div>
                                         </div>
                                     </div>
