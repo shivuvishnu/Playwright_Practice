@@ -38,7 +38,7 @@ function FilmDetails() {
                     "rating": result.data.Rating,
                     "language": "",
                     "eventDuration": result.data.RunTime,
-                    "description": result.data.Synopsis || result.data.SynopsisAlt,
+                    "description": result.data.ShortSynopsis,
                     "venue": result.data.screenName,
                     "imageUrl": "",
                     "allSessions": result.sessions

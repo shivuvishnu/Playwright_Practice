@@ -295,6 +295,7 @@ function FilmList() {
                                                 setAToZ(true)
                                             }} />}
                                     </th>
+                                    <th style={{width: "250px"}} className="px-3 py-2">Rating</th>
                                     <th style={{ width: "150px" }} className="px-3 py-2 text-center">Action</th>
                                 </tr>
                             </thead>
@@ -303,6 +304,7 @@ function FilmList() {
                                     <tr className={i % 2 === 0 ? "even-row" : "odd-row"} key={i}>
                                         <td className="px-3 py-2">{ele.ID}</td>
                                         <td className="px-3 py-2">{ele.Title}</td>
+                                        <td className="px-3 py-2">{ele.Rating}</td>
                                         <td className="d-flex px-3 py-2 justify-content-center">
                                             <Link to={`/admin/films/filmDetails/${ele.ID}`}>
                                                 <img src={Edit} alt="Edit" />
@@ -311,7 +313,7 @@ function FilmList() {
                                     </tr>
                                 ))}
                                 <tr className="bg-white">
-                                    <td colSpan="3">
+                                    <td colSpan="4">
                                         <div className="d-flex justify-content-between align-items-center py-2 px-3">
                                             <div className="d-flex align-items-center">
                                                 <span className="mr-2 page-limits">Showing:</span>

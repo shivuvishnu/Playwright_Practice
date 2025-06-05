@@ -21,7 +21,7 @@ function Layout() {
             <Router history={history}>
                 <Header></Header>
                 <Switch>
-                    <Route path="/" exact><Home /></Route>
+                    {/* <Route path="/" exact><Home /></Route> */}
                     <Route path="/home"><Home /></Route>
                     <Route path="/films" component={Films}></Route>
                     <Route path="/filmDetails" component={FilmDetails}></Route>

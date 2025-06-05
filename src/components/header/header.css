@@ -13,6 +13,7 @@
     display: flex;
     margin: 8px 24px;
     justify-content: space-between;
+    align-items: center;
 }
 .HeaderDiv .MenuList {
     display: flex;
