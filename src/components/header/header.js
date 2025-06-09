@@ -1,5 +1,4 @@
 import jioImage from "../../assets/jioworldcenter.png";
-import { Link } from "react-router-dom";
 import "./header.css";
 import { useLocation } from "react-router-dom";
 
@@ -14,9 +13,9 @@ function Header() {
                     <img src={jioImage} alt="header"></img>
                 </div>
                 {!isAdminRoute &&
-                <a href="#" onClick={() => window.location.href = "/admin"} className="HeaderLink">
+                <div style={{cursor: "pointer"}} onClick={() => window.location.href = "/admin"} className="HeaderLink" alt="logo">
                     Logout
-                </a>}
+                </div>}
                 {/* <Router> */}
                 {/* <div className="MenuList">
                     <div className="MenuItem">

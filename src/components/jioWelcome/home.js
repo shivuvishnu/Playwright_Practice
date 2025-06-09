@@ -1,5 +1,4 @@
 import "./home.css";
-import { useEffect, useState } from "react";
 import FilmsList from "../FIlms/FilmsList";
 
 function Home() {

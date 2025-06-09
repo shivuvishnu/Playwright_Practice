@@ -1,0 +1,60 @@
+/* CustomCheckbox.css */
+.custom-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+}
+
+.custom-checkbox-label {
+  position: relative;
+  padding-left: 26px;
+  cursor: pointer;
+  font-size: 12px;
+  user-select: none;
+  color: #4B4847;
+}
+
+.custom-checkbox-input {
+  position: absolute;
+  opacity: 0;
+  cursor: pointer;
+  height: 0;
+  width: 0;
+}
+
+.custom-checkmark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 18px;
+  width: 18px;
+  border: 1px solid #E4E4F0;
+  border-radius: 4px;
+}
+
+.custom-checkbox-label:hover .custom-checkmark {
+  background-color: #FFFFFF;
+}
+
+.custom-checkbox-input:checked ~ .custom-checkmark {
+  background-color: #C5299B;
+}
+
+.custom-checkmark:after {
+  content: "";
+  position: absolute;
+  display: none;
+}
+
+.custom-checkbox-input:checked ~ .custom-checkmark:after {
+  display: block;
+}
+
+.custom-checkbox-label .custom-checkmark:after {
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}

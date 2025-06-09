@@ -46,7 +46,7 @@ function FilmsList(props) {
                                 <div className="film-card" key={`${i}-i`} >
                                     <div className="film-poster">
                                         {event.LocalDetails && event.LocalDetails.isImageSet ? <>
-                                            <img src={`http://localhost:3200/images/poster-${event.ID}.jpg`}></img>
+                                            <img src={`http://localhost:3200/images/poster-${event.ID}.jpg`} alt="cms"></img>
                                         </> : <>
                                                 {/* <img src="https://d1csarkz8obe9u.cloudfront.net/posterpreviews/movie-poster-template-design-21a1c803fe4ff4b858de24f5c91ec57f_screen.jpg?ts=1574144362"></img> */}
                                             </>}

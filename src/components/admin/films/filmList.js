@@ -5,18 +5,15 @@ import RightCaret from "../../../assets/right-caret.svg";
 import Download from "../../../assets/download.svg";
 import SearchIcon from "../../../assets/search.svg";
 import Edit from "../../../assets/edit.svg";
-import Delete from "../../../assets/delete.svg";
 import Filter from "../../../assets/filter.svg";
-import Calendar from "../../../assets/calendar.svg";
 import LeftCaret from "../../../assets/left-caret.svg";
 import RightCaretPink from "../../../assets/right-caret-pink.svg";
-import STB from "../../../assets/s-tb.svg";
-import SBT from "../../../assets/s-bt.svg";
 import ZA from "../../../assets/z-a.svg";
 import AZ from "../../../assets/a-z.svg";
 import CrossIcon from "../../../assets/cross.svg";
 import Arrow from "../../../assets/arrow.svg";
 import { Button, Input } from "reactstrap";
+import CustomCheckbox from "../ui/Checkbox";
 
 function FilmList() {
     const [filmsList, SetFilms] = useState([]);
@@ -234,24 +231,17 @@ function FilmList() {
                                                                 <div className="row row-cols-2">
                                                                     {allRatings.map((rating, index) => (
                                                                         <div className="col" key={index}>
-                                                                            <div className="form-check">
-                                                                                <input
-                                                                                    checked={selectedRating.includes(rating)}
-                                                                                    className="form-check-input"
-                                                                                    type="checkbox"
-                                                                                    id={`rating-${rating}`}
-                                                                                    onChange={() => {
-                                                                                        if (selectedRating.includes(rating)) {
-                                                                                            setSelectedRating(selectedRating.filter(r => r !== rating));
-                                                                                        } else {
-                                                                                            setSelectedRating([...selectedRating, rating]);
-                                                                                        }
-                                                                                    }}
-                                                                                />
-                                                                                <label className="form-check-label" htmlFor={`rating-${rating}`}>
-                                                                                    {rating}
-                                                                                </label>
-                                                                            </div>
+                                                                            <CustomCheckbox
+                                                                                label={rating}
+                                                                                checked={selectedRating.includes(rating)}
+                                                                                onChange={() => {
+                                                                                    if (selectedRating.includes(rating)) {
+                                                                                        setSelectedRating(selectedRating.filter(r => r !== rating));
+                                                                                    } else {
+                                                                                        setSelectedRating([...selectedRating, rating]);
+                                                                                    }
+                                                                                }}
+                                                                            />
                                                                         </div>
                                                                     ))}
                                                                 </div>

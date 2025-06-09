@@ -1,7 +1,6 @@
 import FilmDetails from "./FilmDetails";
 import FilmsList from "./FilmsList";
-import { Link, Route, Switch } from "react-router-dom";
-import api from "../../api/api";
+import { Route, Switch } from "react-router-dom";
 function Films({ match }) {
 
 

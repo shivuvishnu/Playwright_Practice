@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import api from '../../../api/api';
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Input } from "reactstrap";
-import { history } from "../../../../src/index";
 import "./../films/film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import UploadPicture from "../../../assets/uploadPicture.png";
@@ -49,7 +48,7 @@ function UserDetails() {
             }
             api.users.updateUser(body).then((res) => {
                 console.log(res);
-                if (res.statusCode == 200) {
+                if (res.statusCode === 200) {
                     showToast();
                 }
             })
@@ -65,9 +64,9 @@ function UserDetails() {
                 password: password
             }
             api.users.createUser(body).then((res) => {
-                if (res.statusCode == 200) {
+                if (res.statusCode === 200) {
                     api.users.uploadProfile(res.data._id, imageData).then((res) => {
-                        if (res.statusCode == 200) {
+                        if (res.statusCode === 200) {
                             showToast();
                         }
                     });

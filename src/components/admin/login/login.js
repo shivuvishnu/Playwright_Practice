@@ -1,4 +1,4 @@
-import { Link, useHistory } from "react-router-dom";
+import { useHistory } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { Input } from "reactstrap";
 import "./login.css";
@@ -9,13 +9,13 @@ import { updateUserData, userData } from '../../../common/data.js'
 function Login({ match }) {
     const [loginFailed, setLoginFailed] = useState(false);
     const history = useHistory();
-    const { register, handleSubmit, errors, control, setValue } = useForm({
+    const { register, handleSubmit } = useForm({
         mode: "onChange",
         reValidateMode: "onChange",
     });
     const loginAction = (data) => {
         API.users.adminLogin(data).then((res) => {
-            if ((res.statusCode == 200) && (res?.data?.loggedin)) {
+            if ((res.statusCode === 200) && (res?.data?.loggedin)) {
                 setLoginFailed(false);
                 localStorage.setItem('AObj', res.data._id);
                 updateUserData(res.data);
@@ -28,12 +28,12 @@ function Login({ match }) {
         });
     }
 
-    const payment = (data) => {
-        console.log("=datadatadata======", data);
-        API.payments.payuPayment(data).then((res) => {
-            console.log("=======", res);
-        })
-    }
+    // const payment = (data) => {
+    //     console.log("=datadatadata======", data);
+    //     API.payments.payuPayment(data).then((res) => {
+    //         console.log("=======", res);
+    //     })
+    // }
 
     useEffect(() => {
         if (userData) {

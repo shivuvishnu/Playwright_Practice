@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Card, CardBody, Input } from "reactstrap";
 import api from "../../../api/api";
 import "./film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import Moment from "react-moment";
 import ReactSwitch from "react-switch";
-import { Toast, ToastBody, ToastHeader } from "reactstrap";
+import { Toast, ToastBody } from "reactstrap";
+import CustomCheckbox from "../ui/Checkbox";
 
 function FilmDetails() {
 
@@ -293,12 +293,24 @@ function FilmDetails() {
                                                             <div>
                                                                 <div className="d-flex align-items-center">
                                                                     <div className="form-check">
-                                                                        <Input checked={getSeatConfigValue(eachSession.sessionId, "bunching") ? getSeatConfigValue(eachSession.sessionId, "bunching") : eachSession.bunching} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "bunching", e.target.checked)} type="checkbox" id="bunching" name="bunching" className="form-check-input" />
-                                                                        <label className="form-check-label checkbox-label" htmlFor="bunching">Bunching</label>
+                                                                        <CustomCheckbox
+                                                                            label="Bunching"
+                                                                            checked={getSeatConfigValue(eachSession.sessionId, "bunching") !== null &&
+                                                                                getSeatConfigValue(eachSession.sessionId, "bunching") !== undefined
+                                                                                ? getSeatConfigValue(eachSession.sessionId, "bunching")
+                                                                                : eachSession.bunching}
+                                                                            onChange={(e) => onCheckBoxChange(eachSession.sessionId, "bunching", e.target.checked)}
+                                                                        />
                                                                     </div>
                                                                     <div className="form-check ml-3">
-                                                                        <Input checked={getSeatConfigValue(eachSession.sessionId, "orphan") ? getSeatConfigValue(eachSession.sessionId, "orphan") : eachSession.orphan} onChange={(e) => onCheckBoxChange(eachSession.sessionId, "orphan", e.target.checked)} type="checkbox" id="orphan" name="orphan" className="form-check-input" />
-                                                                        <label className="form-check-label checkbox-label" htmlFor="orphan">Orphan Seat</label>
+                                                                        <CustomCheckbox
+                                                                            label="Orphan Seat"
+                                                                            checked={getSeatConfigValue(eachSession.sessionId, "orphan") !== null &&
+                                                                                getSeatConfigValue(eachSession.sessionId, "orphan") !== undefined
+                                                                                ? getSeatConfigValue(eachSession.sessionId, "orphan")
+                                                                                : eachSession.orphan}
+                                                                            onChange={(e) => onCheckBoxChange(eachSession.sessionId, "orphan", e.target.checked)}
+                                                                        />
                                                                     </div>
                                                                 </div>
                                                             </div>

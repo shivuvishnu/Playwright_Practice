@@ -1,6 +1,5 @@
 import axios from "axios";
 import routes from "./apiRoutes";
-import { Link, useHistory } from "react-router-dom";
 import { history } from "../../src/index";
 var httpInstance = axios.create({ baseURL: routes.baseUrl });
 
@@ -26,7 +25,7 @@ httpInstance.interceptors.response.use((response) => {
         return null;
     }
 }, (error) => {
-    if (error.response.data.statusCode == 401) {
+    if (error.response.data.statusCode === 401) {
         history.push("/admin/login");
     }
     return Promise.resolve({ data: null, status: false });

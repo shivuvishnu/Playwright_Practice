@@ -1,5 +1,4 @@
-import { Link, Route, Switch } from "react-router-dom";
-import api from "../../../api/api";
+import { Route, Switch } from "react-router-dom";
 import UserDetails from "./userDetails";
 import UsersList from "./usersList";
 

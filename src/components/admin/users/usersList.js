@@ -12,9 +12,10 @@ import LeftCaret from "../../../assets/left-caret.svg";
 import RightCaretPink from "../../../assets/right-caret-pink.svg";
 import ZA from "../../../assets/z-a.svg";
 import AZ from "../../../assets/a-z.svg";
-import { Button, Input } from "reactstrap";
+import { Button } from "reactstrap";
 import CrossIcon from "../../../assets/cross.svg";
 import Arrow from "../../../assets/arrow.svg";
+import CustomCheckbox from "../ui/Checkbox";
 
 function UsersList() {
     const [usersList, SetUsers] = useState([]);
@@ -22,8 +23,6 @@ function UsersList() {
     const [userMetaData, setUserMetaData] = useState(null)
     const [aToZ, setAToZ] = useState(false);
     const [searchText, setSearchText] = useState("");
-    const [fromDate, setFromDate] = useState("");
-    const [toDate, setToDate] = useState("");
     const [selectedCountry, setSelectedCountry] = useState([]);
     const [allCountries, setAllCountries] = useState([]);
     const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "", countries: "" })
@@ -240,24 +239,17 @@ function UsersList() {
                                                                 <div className="row row-cols-2">
                                                                     {allCountries.map((country, index) => (
                                                                         <div className="col" key={index}>
-                                                                            <div className="form-check">
-                                                                                <input
-                                                                                    checked={selectedCountry.includes(country)}
-                                                                                    className="form-check-input"
-                                                                                    type="checkbox"
-                                                                                    id={`country-${country}`}
-                                                                                    onChange={() => {
+                                                                            <CustomCheckbox
+                                                                                label={country}
+                                                                                checked={selectedCountry.includes(country)}
+                                                                                onChange={() => {
                                                                                         if (selectedCountry.includes(country)) {
                                                                                             setSelectedCountry(selectedCountry.filter(r => r !== country));
                                                                                         } else {
                                                                                             setSelectedCountry([...selectedCountry, country]);
                                                                                         }
                                                                                     }}
-                                                                                />
-                                                                                <label className="form-check-label" htmlFor={`country-${country}`}>
-                                                                                    {country}
-                                                                                </label>
-                                                                            </div>
+                                                                            />
                                                                         </div>
                                                                     ))}
                                                                 </div>
@@ -272,7 +264,7 @@ function UsersList() {
                                             <div className="filter-header p-3 d-flex justify-content-end">
                                                 <Button className="create-user-btn w-50" onClick={() => {
                                                     setPageDetails(prev => ({ ...prev, countries: selectedCountry.join(","), page: 1 }));
-                                                    console.log (pageDetails, selectedCountry);
+                                                    console.log(pageDetails, selectedCountry);
                                                     setShowFilter(false);
                                                 }}>
                                                     Apply Filters

@@ -1,4 +1,4 @@
-import { Route, Switch, useParams, useRouteMatch, Link } from "react-router-dom";
+import { Route, Switch, useParams, useRouteMatch } from "react-router-dom";
 import Login from "./login/login";
 import Sidebar from "./sidebar/sidebar";
 import "./adminlayout.css";
@@ -8,15 +8,15 @@ import { useEffect } from "react";
 import UsersRoutes from "./users/userRoutes";
 
 
-function Topic() {
-    let { testone } = useParams();
-    return (
-        <div>
-            <h3>Test Topic</h3>
-            <h3>Requested topic ID: {testone}</h3>
-        </div>
-    );
-}
+// function Topic() {
+//     let { testone } = useParams();
+//     return (
+//         <div>
+//             <h3>Test Topic</h3>
+//             <h3>Requested topic ID: {testone}</h3>
+//         </div>
+//     );
+// }
 
 function AfterLogin({ path, component }) {
     useEffect(() => {
@@ -33,7 +33,6 @@ function AfterLogin({ path, component }) {
 }
 
 function AdminLayout({ match }) {
-    let { path, url } = useRouteMatch();
     return (
         <div className='AdminModule'>
             <Switch>

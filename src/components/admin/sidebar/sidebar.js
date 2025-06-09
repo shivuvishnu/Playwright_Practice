@@ -2,7 +2,7 @@ import { Link, useRouteMatch, useLocation } from "react-router-dom";
 import "./sidebar.css";
 
 function Sidebar({ match }) {
-    let { path, url } = useRouteMatch();
+    let { url } = useRouteMatch();
     const { pathname } = useLocation()
 
     return (

@@ -5,14 +5,11 @@ import AdminLayout from "./admin/AdminLayout";
 import {
     Switch,
     Route,
-    Link
 } from "react-router-dom";
 
 import { history } from "../index.js";
-import FilmsList from "./FIlms/FilmsList";
 import FilmDetails from "./FIlms/FilmDetails";
 import Films from "./FIlms/Films";
-import UserDetails from "./admin/users/userDetails";
 import UsersRoutes from "./admin/users/userRoutes";
 
 function Layout() {
