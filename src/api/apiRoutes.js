@@ -5,7 +5,7 @@ export default {
     
     
     // Films
-    listFIlms: (pageDetails) => `/listFIlms?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&title=${pageDetails.search}&rating=${pageDetails.ratings}`,
+    listFIlms: (pageDetails) => `/listFIlms?page=${pageDetails.page}&limit=${pageDetails.limit}&sortField=${pageDetails.sortField}&sort=${pageDetails.sort}&title=${pageDetails.search}&rating=${encodeURIComponent(pageDetails.ratings)}&fromDate=${pageDetails.fromDate}&toDate=${pageDetails.toDate}`,
     filmDetails: `/filmdetails`,
     uploadposter: (filmID) => `/uploadPoster/${filmID}`,
     updatefilmDetails: '/updatefilmDetails',

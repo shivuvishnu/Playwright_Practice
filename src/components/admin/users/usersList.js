@@ -134,7 +134,7 @@ function UsersList() {
                                     <img src={SearchIcon} alt="searchIcon" />
                                 </span>
                             </div>
-                            <input value={searchText} onChange={(e) => { setSearchText(e.target.value); setPageDetails(prev => ({ ...prev, search: e.target.value })); }} type="text" className="form-control border-0 px-1" placeholder="Search here..." />
+                            <input value={searchText} onChange={(e) => { setSearchText(e.target.value); setPageDetails(prev => ({ ...prev, search: e.target.value })); }} type="text" className="form-control border-0 px-1" placeholder="Search user name here..." />
                         </div>
                         <div className="d-flex align-items-center">
                             <div>

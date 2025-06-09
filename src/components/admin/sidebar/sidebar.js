@@ -11,9 +11,9 @@ function Sidebar({ match }) {
                 <Link to={`${url}/films`}><li className={`MainMenuItem ${pathname === `${url}/films` && "active"}`}>Events {pathname === `${url}/films` &&
                     <div className="AdminActive">
                     </div>} </li></Link>
-                <Link to={`${url}/cinemas`}><li className={`MainMenuItem ${pathname === `${url}/cinemas` && "active"}`}>Cinemas {pathname === `${url}/cinemas` &&
+                {/* <Link to={`${url}/cinemas`}><li className={`MainMenuItem ${pathname === `${url}/cinemas` && "active"}`}>Cinemas {pathname === `${url}/cinemas` &&
                     <div className="AdminActive">
-                    </div>}</li></Link>
+                    </div>}</li></Link> */}
                 <Link to={`${url}/users`}><li className={`MainMenuItem ${pathname === `${url}/users` && "active"}`}>Users {pathname === `${url}/users` && 
                 <div className="AdminActive">
                 </div>}</li></Link>

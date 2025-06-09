@@ -7,6 +7,7 @@ import "./film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import Moment from "react-moment";
 import ReactSwitch from "react-switch";
+import { Toast, ToastBody, ToastHeader } from "reactstrap";
 
 function FilmDetails() {
 
@@ -26,6 +27,7 @@ function FilmDetails() {
         allSessions: []
     });
     const [sessionConfig, setSessionConfig] = useState([])
+    const [show, setShow] = useState(false);
 
     const getFilmDetails = () => {
         api.films.filmDetails({ filmID }).then((result) => {
@@ -145,15 +147,35 @@ function FilmDetails() {
         }
         api.films.updatefilmDetails(body).then((res) => {
             console.log(res);
-            window.location.href = "/admin/films";
+            showToast();
         })
     }
+
+    const showToast = () => {
+        setShow(true);
+        setTimeout(() => setShow(false), 3000);
+    };
 
     useEffect(() => {
         getFilmDetails();
     }, []);
     return (
         <div>
+            <div
+                style={{
+                    position: 'fixed',
+                    top: '4rem',
+                    right: '1rem',
+                    zIndex: 1050,
+                    backgroundColor: "white"
+                }}
+            >
+                <Toast isOpen={show}>
+                    <ToastBody>
+                        Event saved successfully!
+                    </ToastBody>
+                </Toast>
+            </div>
             <div className="core-page-main">
                 <div className="core-page-header">
                     <div className="brd-crums">
@@ -179,11 +201,11 @@ function FilmDetails() {
                                 </div>
                                 <div className="col mb-4">
                                     <div className="input-labels">Title</div>
-                                    <Input value={formState.title} id="title" name="title" className="form-control" onChange={onChangeHandler} />
+                                    <Input disabled value={formState.title} id="title" name="title" className="form-control" onChange={onChangeHandler} />
                                 </div>
                                 <div className="col mb-4">
                                     <div className="input-labels">Venue</div>
-                                    <Input value={formState.venue} id="venue" name="venue" className="form-control" onChange={onChangeHandler} />
+                                    <Input disabled value={formState.venue} id="venue" name="venue" className="form-control" onChange={onChangeHandler} />
                                 </div>
                                 <div className="col mb-4">
                                     <div className="input-labels">Age Limit</div>

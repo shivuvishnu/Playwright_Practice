@@ -7,12 +7,14 @@ import "./../films/film.css";
 import RightCaret from "../../../assets/right-caret.svg";
 import UploadPicture from "../../../assets/uploadPicture.png";
 import Upload from "../../../assets/upload.svg";
+import { Toast, ToastBody } from 'reactstrap';
 
 function UserDetails() {
     let { userId } = useParams();
     const [userProfile, setProfilePic] = useState("");
     const [imageData, saveFormData] = useState();
     const [formState, setFormState] = useState({ name: "", email: "", phoneNo: "", gender: "", address: "", password: "" });
+    const [show, setShow] = useState(false);
     const fileInputRef = useRef(null);
 
     const getUserDetails = (userId) => {
@@ -33,7 +35,7 @@ function UserDetails() {
     }
 
     const saveUserDetails = () => {
-        const {name, email, gender, phoneNo, address, password} = formState;
+        const { name, email, gender, phoneNo, address, password } = formState;
         if (userId) {
             let body = {
                 name: name,
@@ -48,7 +50,7 @@ function UserDetails() {
             api.users.updateUser(body).then((res) => {
                 console.log(res);
                 if (res.statusCode == 200) {
-                    history.push("/admin/users");
+                    showToast();
                 }
             })
 
@@ -66,7 +68,7 @@ function UserDetails() {
                 if (res.statusCode == 200) {
                     api.users.uploadProfile(res.data._id, imageData).then((res) => {
                         if (res.statusCode == 200) {
-                            history.push("/admin/users");
+                            showToast();
                         }
                     });
                 }
@@ -96,6 +98,11 @@ function UserDetails() {
         }));
     };
 
+    const showToast = () => {
+        setShow(true);
+        setTimeout(() => setShow(false), 3000);
+    };
+
     useEffect(() => {
         if (userId) {
             getUserDetails(userId);
@@ -104,6 +111,21 @@ function UserDetails() {
 
     return (
         <div>
+            <div
+                style={{
+                    position: 'fixed',
+                    top: '4rem',
+                    right: '1rem',
+                    zIndex: 1050,
+                    backgroundColor: "white"
+                }}
+            >
+                <Toast isOpen={show}>
+                    <ToastBody>
+                        User saved successfully!
+                    </ToastBody>
+                </Toast>
+            </div>
             <div className="core-page-main">
                 <div className="core-page-header">
                     <div className="brd-crums">

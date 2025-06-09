@@ -23,12 +23,10 @@ function FilmList() {
     const [showFilter, setShowFilter] = useState(false);
     const [filmMetaData, setMetaData] = useState(null)
     const [aToZ, setAToZ] = useState(false);
-    const [fromDate, setFromDate] = useState("");
-    const [toDate, setToDate] = useState("");
     const [searchText, setSearchText] = useState("");
     const [allRatings, setAllRatings] = useState([]);
     const [selectedRating, setSelectedRating] = useState([]);
-    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "", ratings: "" })
+    const [pageDetails, setPageDetails] = useState({ page: 1, limit: 10, sortField: "", sort: "", search: "", ratings: "", fromDate: "", toDate: "" })
     const getFilms = () => {
         api.films.listFIlms(pageDetails).then((result) => {
             if (result.data) {
@@ -59,12 +57,6 @@ function FilmList() {
     useEffect(() => {
         getFilms();
     }, [pageDetails]);
-
-    const dateChangeHandler = (dates) => {
-        const [start, end] = dates;
-        setFromDate(start);
-        setToDate(end);
-    };
 
     const handleExport = () => {
         api.films.listFIlms({ ...pageDetails, limit: -1 }).then((response) => {
@@ -129,7 +121,7 @@ function FilmList() {
                                     <img src={SearchIcon} alt="searchIcon" />
                                 </span>
                             </div>
-                            <input onChange={(e) => { setSearchText(e.target.value); setPageDetails(prev => ({ ...prev, search: e.target.value })); }} value={searchText} type="text" className="form-control border-0 px-1" placeholder="Search here..." />
+                            <input onChange={(e) => { setSearchText(e.target.value); setPageDetails(prev => ({ ...prev, search: e.target.value })); }} value={searchText} type="text" className="form-control border-0 px-1" placeholder="Search event name here..." />
                         </div>
                         <div className="d-flex align-items-center">
                             <div>
@@ -140,9 +132,9 @@ function FilmList() {
                                         className="form-control border-0"
                                         style={{ maxWidth: 175 }}
                                         placeholder="Start Date"
-                                        value={fromDate}
+                                        value={pageDetails.fromDate}
                                         onChange={(e) => {
-                                            setFromDate(e.target.value);
+                                            setPageDetails(prev => ({ ...prev, fromDate: e.target.value }));
                                         }}
                                         min={new Date().toISOString().split("T")[0]}
                                     />
@@ -152,11 +144,18 @@ function FilmList() {
                                         className="form-control border-0"
                                         style={{ maxWidth: 175 }}
                                         placeholder="End Date"
-                                        value={toDate}
+                                        value={pageDetails.toDate}
                                         onChange={(e) => {
-                                            setToDate(e.target.value);
+                                            setPageDetails(prev => ({ ...prev, toDate: e.target.value }));
                                         }}
-                                        min={new Date().toISOString().split("T")[0]}
+                                        min={(() => {
+                                            const today = new Date().toISOString().split("T")[0];
+                                            const fromDate = pageDetails.fromDate;
+                                            if (fromDate > today) {
+                                                return fromDate;
+                                            }
+                                            return today;
+                                        })()}
                                     />
                                 </div>
                             </div>
@@ -267,7 +266,7 @@ function FilmList() {
                                             <div className="filter-header p-3 d-flex justify-content-end">
                                                 <Button className="create-user-btn w-50" onClick={() => {
                                                     setPageDetails(prev => ({ ...prev, ratings: selectedRating.join(","), page: 1 }));
-                                                    console.log (pageDetails, selectedRating);
+                                                    console.log(pageDetails, selectedRating);
                                                     setShowFilter(false);
                                                 }}>
                                                     Apply Filters
@@ -295,7 +294,7 @@ function FilmList() {
                                                 setAToZ(true)
                                             }} />}
                                     </th>
-                                    <th style={{width: "250px"}} className="px-3 py-2">Rating</th>
+                                    <th style={{ width: "250px" }} className="px-3 py-2">Rating</th>
                                     <th style={{ width: "150px" }} className="px-3 py-2 text-center">Action</th>
                                 </tr>
                             </thead>
