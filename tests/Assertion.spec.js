@@ -44,24 +44,4 @@ test('Assertion', async ({page})=>{
    await expect(check).not.toBeChecked();
    
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 })
